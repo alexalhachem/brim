@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import { dayOf } from '../data/dates'
+import { createStore } from '../data/store'
+import type { Routine, Task } from '../data/types'
+
+export type Tab = 'today' | 'uni' | 'tasks' | 'habits'
+
+export type Sheet =
+  | { type: 'task'; id?: string; preset?: Partial<Task> }
+  | { type: 'routine'; id?: string; preset?: Partial<Routine> }
+  | { type: 'class'; id?: string; day?: number }
+  | { type: 'course'; id?: string }
+  | { type: 'areas' }
+  | { type: 'settings' }
+  | { type: 'focus'; taskId?: string }
+  | { type: 'close-day' }
+
+const tabs: Tab[] = ['today', 'uni', 'tasks', 'habits']
+const fromHash = (): Tab => tabs.find((t) => `#${t}` === location.hash) ?? 'today'
+
+export const tab = createStore<Tab>(typeof location === 'undefined' ? 'today' : fromHash())
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => tab.set(fromHash()))
+export const go = (t: Tab) => {
+  history.replaceState(null, '', `#${t}`)
+  tab.set(t)
+  window.scrollTo(0, 0)
+}
+
+export const sheet = createStore<Sheet | null>(null)
+export const open = (s: Sheet) => sheet.set(s)
+export const close = () => sheet.set(null)
+
+type Toast = { text: string; action?: { label: string; run: () => void } }
+export const toasts = createStore<Toast | null>(null)
+let hide: ReturnType<typeof setTimeout>
+export function toast(text: string, action?: Toast['action']) {
+  toasts.set({ text, action })
+  clearTimeout(hide)
+  hide = setTimeout(() => toasts.set(null), action ? 6000 : 3500)
+}
+
+/** The current time, refreshed on an interval and whenever the app is reopened. */
+export function useNow(everyMs = 20_000) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const update = () => setNow(new Date())
+    const id = setInterval(update, everyMs)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [everyMs])
+  return now
+}
+
+export const useToday = () => dayOf(useNow())

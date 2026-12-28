@@ -1,0 +1,141 @@
+import { Pause, Play, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toggleTask } from '../data/actions'
+import { duration } from '../data/dates'
+import { byUrgency, dayPlan } from '../data/plan'
+import { db, live, saveSettings } from '../data/store'
+import { Level } from '../ui/Level'
+import { Choice, Field, SheetFrame } from '../ui/parts'
+import { chime, unlockSound } from '../ui/sound'
+import { close, useNow, useToday } from '../ui/ui'
+import { advance, elapsed, finishIfOver, nextPhase, pause, resume, start, stop, timer, type Mode, type Timer } from './timer'
+
+const PHASE = { focus: 'Focus', short: 'Short break', long: 'Long break' }
+
+export function clock(ms: number) {
+  const s = Math.floor(ms / 1000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  return `${h ? `${h}:` : ''}${h ? pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)}:${pad(s % 60)}`
+}
+
+export const shownTime = (t: Timer, now: number) =>
+  clock(t.lengthMs === null ? elapsed(t, now) : Math.ceil((t.lengthMs - elapsed(t, now)) / 1000) * 1000)
+
+/** Mounted once in the app, so a session ends on time whichever screen is open. */
+export function useTimerEnd() {
+  const running = !!timer.use()
+  useEffect(() => {
+    if (!running) return
+    const check = () => { if (finishIfOver()) chime() }
+    const id = setInterval(check, 500)
+    document.addEventListener('visibilitychange', check)
+    check()
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
+  }, [running])
+}
+
+/** Keeps the screen on, because iOS will not let a web app ring from a locked phone. */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | undefined
+    let ended = false
+    const request = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        lock = await navigator.wakeLock.request('screen')
+        if (ended) void lock.release()
+      } catch { /* Refused, for example in low power mode. The timer still works. */ }
+    }
+    void request()
+    document.addEventListener('visibilitychange', request)
+    return () => { ended = true; document.removeEventListener('visibilitychange', request); void lock?.release() }
+  }, [on])
+}
+
+function Setup({ taskId }: { taskId?: string }) {
+  const d = db.use()
+  const today = useToday()
+  const s = d.settings
+  const [mode, setMode] = useState<Mode>('pomodoro')
+  const [minutes, setMinutes] = useState(45)
+  const plan = dayPlan(d, today, new Date())
+  const [task, setTask] = useState(taskId ?? '')
+  const options = [...new Set([...plan.tasks, ...live(d.tasks).filter((t) => !t.doneOn).sort(byUrgency(today))])]
+  const number = (key: 'focus' | 'short' | 'long' | 'rounds', label: string) => (
+    <Field label={label}>
+      <input type="number" inputMode="numeric" min="1" defaultValue={s[key]} onChange={(e) => { const n = Number(e.target.value); if (n >= 1) saveSettings({ [key]: n }) }} />
+    </Field>
+  )
+  const go = () => {
+    unlockSound()
+    start(mode, mode === 'open' ? null : mode === 'timer' ? Math.max(1, minutes) : s.focus, task || undefined)
+  }
+  return (
+    <SheetFrame title="Focus" onSubmit={go}>
+      <Field label="Working on">
+        <select value={task} onChange={(e) => setTask(e.target.value)}>
+          <option value="">Nothing specific</option>
+          {options.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </select>
+      </Field>
+      <Choice label="Timer type" value={mode} onChange={setMode}
+        options={[{ value: 'pomodoro', label: 'Pomodoro' }, { value: 'timer', label: 'Timer' }, { value: 'open', label: 'Count up' }]} />
+      {mode === 'pomodoro' && (
+        <div className="quad">{number('focus', 'Focus, min')}{number('short', 'Break, min')}{number('long', 'Long break, min')}{number('rounds', 'Rounds')}</div>
+      )}
+      {mode === 'timer' && <Field label="Minutes"><input type="number" inputMode="numeric" min="1" value={minutes || ''} onChange={(e) => setMinutes(Number(e.target.value))} /></Field>}
+      {mode === 'open' && <p className="hint">Runs until you stop it.</p>}
+      <div className="sheet-foot"><button type="submit" className="button button-big">Start</button></div>
+      <p className="hint">Keep the app open. An iPhone will not let it ring from a locked screen, so the display stays on while you focus.</p>
+    </SheetFrame>
+  )
+}
+
+function Running({ t }: { t: Timer }) {
+  const d = db.use()
+  const now = useNow(250).getTime()
+  const today = useToday()
+  const ref = useRef<HTMLDialogElement>(null)
+  const task = d.tasks.find((x) => x.id === t.taskId && !x.deletedAt)
+  const level = t.lengthMs === null ? Math.min(1, elapsed(t, now) / 3_600_000) : elapsed(t, now) / t.lengthMs
+  const next = nextPhase(t, d.settings)
+  useWakeLock(!t.pausedAt && !t.finished)
+  useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal() }, [])
+  const end = () => { stop(); close() }
+
+  return (
+    <dialog ref={ref} className="focus" aria-label="Focus session" onCancel={(e) => { e.preventDefault(); close() }}>
+      <Level value={level} full />
+      <header>
+        <button type="button" className="icon-button" aria-label="Hide timer, keep it running" onClick={close}><X size={22} /></button>
+        <p>{t.mode === 'pomodoro' ? `${PHASE[t.phase]}, round ${t.round} of ${d.settings.rounds}` : t.finished ? 'Time is up' : ''}</p>
+      </header>
+      <div className="focus-main">
+        <p className="focus-time" role="timer">{shownTime(t, now)}</p>
+        <p className="focus-task">{t.phase === 'focus' ? task?.title ?? 'Nothing specific' : 'Stand up. Look at something far away.'}</p>
+      </div>
+      <div className="focus-actions">
+        {t.finished ? (
+          t.mode === 'pomodoro'
+            ? <button type="button" className="button button-big" onClick={() => { unlockSound(); advance() }}>{next.phase === 'focus' ? `Start round ${next.round}` : `Take ${duration(next.minutes)} off`}</button>
+            : <button type="button" className="button button-big" onClick={() => { unlockSound(); start('timer', d.settings.focus, t.taskId) }}>Keep going, {duration(d.settings.focus)}</button>
+        ) : (
+          <button type="button" className="button button-big" onClick={t.pausedAt ? resume : pause}>
+            {t.pausedAt ? <><Play size={20} />Resume</> : <><Pause size={20} />Pause</>}
+          </button>
+        )}
+        <div>
+          {task && !task.doneOn && <button type="button" className="text-button" onClick={() => { toggleTask(task, today); end() }}>Task done</button>}
+          <button type="button" className="text-button" onClick={end}>{t.finished ? 'Stop here' : 'End session'}</button>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
+export function Focus({ taskId }: { taskId?: string }) {
+  const t = timer.use()
+  return t ? <Running t={t} /> : <Setup taskId={taskId} />
+}

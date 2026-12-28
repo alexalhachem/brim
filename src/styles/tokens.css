@@ -1,0 +1,26 @@
+/* Every colour, size and timing in the app comes from here. */
+:root {
+  --ground: #130a0c;
+  --fill: #5a1423;
+  --raised: #221317;
+  --press: #33191f;
+  --line: rgb(244 233 231 / 0.13);
+  --ink: #f6eceb;
+  --ink-2: #ccb1b2;
+  --alert: #ffa48f;
+
+  --font: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --t-sm: 0.875rem;
+  --t-md: 1.0625rem;
+  --t-lg: 1.3125rem;
+  --t-xl: 1.875rem;
+  --t-now: 2.75rem;
+
+  --radius: 14px;
+  --gutter: 22px;
+  --dock: calc(66px + env(safe-area-inset-bottom));
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (min-width: 900px) {
+  :root { --gutter: 48px; --dock: 0px; --t-now: 3.75rem; }
+}
