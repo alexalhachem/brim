@@ -1,6 +1,6 @@
 /** The timer stores timestamps, not ticks, so it stays right when iOS pauses the app or it is reopened. */
 import { dayOf } from '../data/dates'
-import { createStore, db, put } from '../data/store'
+import { createStore, db, hasStorage, put } from '../data/store'
 import type { Settings } from '../data/types'
 
 export type Mode = 'pomodoro' | 'timer' | 'open'
@@ -19,7 +19,6 @@ export type Timer = {
 }
 
 const KEY = 'brim.timer'
-const hasStorage = typeof localStorage !== 'undefined'
 
 function load(): Timer | null {
   if (!hasStorage) return null

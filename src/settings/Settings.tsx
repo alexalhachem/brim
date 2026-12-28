@@ -36,11 +36,11 @@ export function SettingsSheet() {
       <section>
         <h3>Your data</h3>
         <p className="hint">Everything stays on this device. Nobody else can see it, and nobody else can recover it, so save a backup now and then.</p>
-        <div className="now-actions">
+        {import.meta.env.MODE === 'demo' ? <p className="hint">Backups are switched off in this preview.</p> : <div className="now-actions">
           <button type="button" className="button button-quiet" onClick={() => void exportBackup()}>Save a backup</button>
           <button type="button" className="button button-quiet" onClick={() => input.current?.click()}>Restore a backup</button>
           <input ref={input} type="file" accept="application/json,.json" hidden onChange={(e) => { void restoreFrom(e.target.files?.[0]); e.target.value = '' }} />
-        </div>
+        </div>}
       </section>
     </SheetFrame>
   )

@@ -1,0 +1,42 @@
+/** Sample data for the preview. Runs before the app starts, and only if nothing was saved. */
+import { addDays, dayOf, weekday } from '../src/data/dates'
+import { db, emptyDB } from '../src/data/store'
+import type { DB, Task } from '../src/data/types'
+
+const today = dayOf(new Date())
+const updatedAt = new Date().toISOString()
+const day = (n: number) => addDays(today, n)
+const wd = (n: number) => weekday(day(n))
+const task = (id: string, title: string, t: Partial<Task>): Task => ({ id, title, areaId: 'uni', kind: 'homework', updatedAt, ...t })
+const every = [0, 1, 2, 3, 4, 5, 6]
+const log = (routineId: string, ...ago: number[]) =>
+  ago.map((n) => ({ id: `${routineId}:${day(-n)}`, routineId, date: day(-n), updatedAt }))
+
+const sample: DB = {
+  ...emptyDB(),
+  courses: [['la', 'Linear Algebra'], ['mi', 'Microeconomics'], ['st', 'Statistics']].map(([id, name]) => ({ id, name, updatedAt })),
+  classes: [
+    { id: 'c1', courseId: 'la', day: wd(0), start: '09:00', end: '10:30', room: 'B204' },
+    { id: 'c2', courseId: 'mi', day: wd(0), start: '14:00', end: '15:30', room: 'Hall 2' },
+    { id: 'c3', courseId: 'st', day: wd(1), start: '10:00', end: '12:00', room: 'A110' },
+    { id: 'c4', courseId: 'la', day: wd(3), start: '13:00', end: '14:30', room: 'B204' },
+  ].map((c) => ({ ...c, updatedAt })),
+  tasks: [
+    task('t1', 'Problem set 4', { courseId: 'la', due: today, star: today, firstStep: 'open the notes on eigenvalues' }),
+    task('t2', 'Email the internship office', { areaId: 'work', kind: 'task', due: day(-1) }),
+    task('t3', 'Read chapter 6', { courseId: 'mi', due: day(2), minutes: 45 }),
+    task('t4', 'Midterm', { courseId: 'mi', kind: 'exam', due: day(11) }),
+    task('t5', 'Renew train pass', { areaId: 'personal', kind: 'task' }),
+    task('t6', 'Print the lab report', { courseId: 'st', due: today, doneOn: today }),
+  ],
+  routines: [
+    { id: 'r1', title: 'Meditate 10 minutes', type: 'habit', days: every, every: 7 },
+    { id: 'r2', title: 'Read before bed', type: 'habit', days: every, every: 7 },
+    { id: 'r3', title: 'Clean my room', type: 'chore', days: every, every: 7 },
+    { id: 'r4', title: 'Laundry', type: 'chore', days: every, every: 5 },
+  ].map((r) => ({ ...r, type: r.type as 'habit' | 'chore', startedOn: day(-30), updatedAt })),
+  logs: [...log('r1', 1, 2, 4, 5, 6), ...log('r2', 1, 3), ...log('r3', 9), ...log('r4', 2)],
+  days: [1, 2, 3].map((n) => ({ id: day(-n), closed: true, updatedAt })),
+}
+
+if (!db.get().tasks.length && !db.get().routines.length) db.set(sample)

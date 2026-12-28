@@ -21,7 +21,11 @@ const fromHash = (): Tab => tabs.find((t) => `#${t}` === location.hash) ?? 'toda
 export const tab = createStore<Tab>(typeof location === 'undefined' ? 'today' : fromHash())
 if (typeof window !== 'undefined') window.addEventListener('hashchange', () => tab.set(fromHash()))
 export const go = (t: Tab) => {
-  history.replaceState(null, '', `#${t}`)
+  try {
+    history.replaceState(null, '', `#${t}`)
+  } catch {
+    /* Not allowed in some embedded pages. The tab still changes. */
+  }
   tab.set(t)
   window.scrollTo(0, 0)
 }

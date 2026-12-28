@@ -56,7 +56,14 @@ export function readDB(raw: string | null): DB | null {
   }
 }
 
-const hasStorage = typeof localStorage !== 'undefined'
+/** False in tests, and in browsers or embedded pages that block storage. Reading it can throw, not just be missing. */
+export const hasStorage = (() => {
+  try {
+    return !!localStorage
+  } catch {
+    return false
+  }
+})()
 export const saveFailed = createStore(false)
 
 function load(): DB {

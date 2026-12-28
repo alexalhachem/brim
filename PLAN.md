@@ -56,4 +56,6 @@ src/
   ui/        shared pieces: sheets, checkboxes, the rising level
   styles/    design values and styles
 ```
+`demo/` builds a clickable preview with sample data (`npm run demo`). It is not part of the real app.
+
 React, TypeScript and Vite. No other runtime libraries except the icon set and the font.
