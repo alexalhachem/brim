@@ -341,6 +341,7 @@ h3 + .hint { margin: -6px 0 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .water svg { animation: none; }
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
 }
 /* The narrowest phones: keep the three actions on one line. */

@@ -1,7 +1,7 @@
 /** The rules that decide what belongs to a day. No UI in here, so all of it can be tested. */
-import { addDays, DAY_ENDS_AT, daysBetween, toMinutes, weekday } from './dates'
+import { addDays, DAY_ENDS_AT, dayOf, daysBetween, toMinutes, weekday } from './dates'
 import { live } from './store'
-import type { ClassSlot, DB, Routine, Task } from './types'
+import type { ClassSlot, DB, Rec, Routine, Task } from './types'
 
 export const MAX_PRIORITIES = 3
 const COMING_UP_DAYS = 3
@@ -48,43 +48,69 @@ export function habitRun(d: DB, r: Routine, today: string) {
   return run
 }
 
+/*
+ * Flow: how settled the focus of the last weeks is, from 0 to 1. The pace follows research, not taste:
+ * attention improved over about two weeks in trials, habits took 66 days on average to settle,
+ * one missed day did not matter, and many missed days did, even when spread out.
+ * PLAN.md names the studies.
+ */
 /** Four finished things make a full day. Habits and chores fill at most half of it, so it always takes some real work. */
 const FULL_DAY = 4
-const FOCUS_BLOCK = 25
-const RISE = 0.3
+/** Minutes that count as one thing, focused or estimated. */
+const BLOCK = 25
+/** Two hours of class take the place of one thing. */
+const CLASS_BLOCK = 120
+/** What a full day adds of the distance that is left. Two good weeks with a rest day each reach deep flow. */
+const RISE = 0.17
+/** What a day costs that is only partly full, and what the first, second and further quiet days within a week cost. */
+const PARTLY = 0.1
+const QUIET = [0.05, 0.09, 0.14]
+/** Settled for 95% after 66 days. A settled habit halves every loss. */
+const SETTLE = 1 - 0.05 ** (1 / 66)
 /** Older days no longer make a difference. */
-const FLOW_DAYS = 60
+const FLOW_DAYS = 120
 
-/**
- * How consistent the last days were, from 0 to 1. A week of full days brings it close to 1.
- * One quiet day costs a little, the next one in a row costs more, and closing the day halves the cost.
- * Today can only add, because it is not over yet.
- */
+/** Tidying up later does not change the past: something deleted still counts for the days before that. */
+const stoodOn = (r: Rec, date: string) => !r.deletedAt || dayOf(new Date(r.deletedAt)) > date
+
+/** Today can only add to flow, because it is not over yet. */
 export function flowOn(d: DB, today: string) {
-  const count = (dates: (string | undefined)[]) => {
-    const map = new Map<string, number>()
-    for (const date of dates) if (date) map.set(date, (map.get(date) ?? 0) + 1)
-    return map
+  const work = new Map<string, number>()
+  const routines = new Map<string, number>()
+  const focused = new Map<string, number>()
+  const add = (map: Map<string, number>, key: string, n: number) => map.set(key, (map.get(key) ?? 0) + n)
+  for (const s of live(d.sessions)) {
+    add(work, s.date, s.minutes / BLOCK)
+    if (s.taskId) add(focused, s.taskId, s.minutes)
   }
-  const tasks = count(live(d.tasks).map((t) => t.doneOn))
-  const routines = count(live(d.logs).map((l) => l.date))
-  const closed = new Set(live(d.days).filter((x) => x.closed).map((x) => x.id))
-  const focus = new Map<string, number>()
-  for (const s of live(d.sessions)) focus.set(s.date, (focus.get(s.date) ?? 0) + s.minutes)
+  // A long task counts for its estimate, minus the focus time that was already counted.
+  for (const t of d.tasks) if (t.doneOn && stoodOn(t, t.doneOn)) add(work, t.doneOn, Math.max(1, ((t.minutes ?? 0) - (focused.get(t.id) ?? 0)) / BLOCK))
+  for (const l of live(d.logs)) add(routines, l.date, 1)
+  const days = new Map(live(d.days).map((x) => [x.id, x]))
 
   let level = 0
-  let full = 0
-  let quietBefore = false
-  for (let n = FLOW_DAYS; n >= 0; n--) {
-    const day = addDays(today, -n)
-    const things = (tasks.get(day) ?? 0) + Math.min(FULL_DAY / 2, routines.get(day) ?? 0) + Math.floor((focus.get(day) ?? 0) / FOCUS_BLOCK)
-    const share = Math.min(1, things / FULL_DAY)
-    const cost = (quietBefore ? 0.3 : 0.2) * (closed.has(day) ? 0.5 : 1)
-    level += RISE * share * (1 - level) - (n ? cost * (1 - share) * level : 0)
-    quietBefore = share < 0.5
-    if (n < 7 && share === 1) full++
+  let settled = 0
+  const shares: number[] = []
+  const first = [...work.keys(), ...routines.keys()].sort()[0] ?? today
+  for (let n = Math.min(FLOW_DAYS, Math.max(0, daysBetween(first, today))); n >= 0; n--) {
+    const date = addDays(today, -n)
+    const inClass = d.classes.reduce((sum, c) => sum + (c.day === weekday(date) && stoodOn(c, date) ? toMinutes(c.end) - toMinutes(c.start) : 0), 0)
+    const things = (work.get(date) ?? 0) + Math.min(FULL_DAY / 2, routines.get(date) ?? 0)
+    const share = Math.min(1, things / Math.max(FULL_DAY / 2, FULL_DAY - inClass / CLASS_BLOCK))
+    const day = days.get(date)
+    // On a rough day, anything at all is enough to hold on to what is there.
+    shares.push(day?.minimum && things ? Math.max(0.5, share) : share)
+    const quiet = shares.slice(-7).filter((x) => x < 0.5).length
+    const free = n === 0 || (day?.minimum && things)
+    const loss = free ? 0 : (share < 0.5 ? QUIET[Math.min(quiet, QUIET.length) - 1] : PARTLY * (1 - share)) * (day?.closed ? 0.5 : 1) * (1 - settled / 2)
+    level += RISE * share * (1 - level) - loss * level
+    settled += SETTLE * (share - settled)
   }
-  return { level, full }
+  return {
+    level,
+    full: shares.slice(-14).filter((x) => x === 1).length,
+    finishedToday: (work.get(today) ?? 0) + (routines.get(today) ?? 0),
+  }
 }
 
 const taskIsOn = (t: Task, today: string) =>

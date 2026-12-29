@@ -39,8 +39,8 @@ const sample: DB = {
   days: [1, 2, 3].map((n) => ({ id: day(-n), closed: true, updatedAt })),
 }
 
-/** Fills the last days, so the preview can show any flow level. A real one takes a week to build. */
-const FULL_DAYS = [0, 1, 2, 4, 9]
+/** Fills the last days, so the preview can show any flow level. A real one takes about two weeks to build. */
+const FULL_DAYS = [0, 2, 6, 11, 30]
 const withFlow = (d: DB, step: number): DB => ({
   ...d,
   tasks: [

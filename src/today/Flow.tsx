@@ -4,7 +4,7 @@ import { db } from '../data/store'
 import { SheetFrame } from '../ui/parts'
 import { open, useToday } from '../ui/ui'
 
-const WORDS = [[0.9, 'Deep flow'], [0.7, 'Strong flow'], [0.45, 'Steady flow'], [0.1, 'Finding flow'], [0, 'Still water']] as const
+const WORDS = [[0.9, 'Deep flow'], [0.8, 'Strong flow'], [0.5, 'Steady flow'], [0.1, 'Finding flow'], [0, 'Still water']] as const
 export const flowWord = (level: number) => WORDS.find(([from]) => level >= from)![1]
 
 /** Each wave has its own length and pace, so together they never repeat. `from` is the level at which it appears. */
@@ -29,9 +29,10 @@ function wave({ length, y, height }: (typeof WAVES)[number], strength: number) {
 }
 
 /** The water at the horizon. Flat when flow is gone, rolling when it is deep. Finishing something sends a swell through it. */
-function Water({ level }: { level: number }) {
+function Water({ level, finished }: { level: number; finished: number }) {
   const waves = useRef<(SVGSVGElement | null)[]>([])
   const at = useRef(level)
+  const before = useRef(finished)
 
   useEffect(() => {
     const draw = (v: number, swell = 0) =>
@@ -42,7 +43,9 @@ function Water({ level }: { level: number }) {
         svg.style.opacity = String(Math.min(1, Math.max(0, (v + swell - w.from) * 5)) * (1 - i * 0.16))
       })
     const from = at.current
-    if (from === level || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const swell = finished > before.current ? 0.45 : 0
+    before.current = finished
+    if ((from === level && !swell) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       at.current = level
       return draw(level)
     }
@@ -50,12 +53,12 @@ function Water({ level }: { level: number }) {
     let frame = requestAnimationFrame(function step(now) {
       const t = Math.min(1, Math.max(0, now - began) / 2200)
       at.current = from + (level - from) * (1 - (1 - t) ** 3)
-      draw(at.current, level > from ? 0.45 * Math.sin(Math.PI * Math.sqrt(t)) * (1 - t) : 0)
+      draw(at.current, swell * Math.sin(Math.PI * Math.sqrt(t)) * (1 - t))
       if (t < 1) frame = requestAnimationFrame(step)
       else at.current = level
     })
     return () => cancelAnimationFrame(frame)
-  }, [level])
+  }, [level, finished])
 
   return (
     <span className="water" aria-hidden="true">
@@ -70,11 +73,11 @@ function Water({ level }: { level: number }) {
 
 /** On Today, right where the sky meets the sea. */
 export function Flow() {
-  const { level } = flowOn(db.use(), useToday())
+  const { level, finishedToday } = flowOn(db.use(), useToday())
   const word = flowWord(level)
   return (
     <button type="button" className="flow" onClick={() => open({ type: 'flow' })}>
-      <Water level={level} />
+      <Water level={level} finished={finishedToday} />
       <span className="flow-word" key={word}>{word}</span>
     </button>
   )
@@ -87,11 +90,12 @@ export function FlowSheet() {
     <SheetFrame title="Flow">
       <div className="lead">
         <h3>{flowWord(level)}</h3>
-        <p className="hint">{full ? `${full} full ${full === 1 ? 'day' : 'days'} in the last week` : 'No full day in the last week yet'}</p>
+        <p className="hint">{full ? `${full} full ${full === 1 ? 'day' : 'days'} in the last two weeks` : 'No full day in the last two weeks yet'}</p>
       </div>
       <ul className="rows rows-plain">
-        <li className="row"><div className="row-main"><p className="row-title">What lifts it</p><p className="row-meta">Everything you finish. Four things make a full day, and a week of full days is deep flow. Habits and chores count for up to two, and 25 minutes of focus counts as one.</p></div></li>
-        <li className="row"><div className="row-main"><p className="row-title">What lowers it</p><p className="row-meta">Quiet days. One costs a little, a second in a row costs more. Closing the day halves the cost.</p></div></li>
+        <li className="row"><div className="row-main"><p className="row-title">What lifts it</p><p className="row-meta">Everything you finish. Four things make a full day, or fewer on days with a lot of class. Long tasks and focus time count for more, habits and chores for two at most.</p></div></li>
+        <li className="row"><div className="row-main"><p className="row-title">What lowers it</p><p className="row-meta">Quiet days. One a week barely matters, several do. Closing the day halves the cost, and a rough day costs nothing if you finish something.</p></div></li>
+        <li className="row"><div className="row-main"><p className="row-title">Why it takes time</p><p className="row-meta">In studies, attention improved over about two weeks and habits took about two months. So deep flow takes two good weeks, and the longer you keep it up, the slower it fades.</p></div></li>
       </ul>
     </SheetFrame>
   )

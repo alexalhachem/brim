@@ -11,7 +11,8 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 
 ## Rules worth knowing
 - A day ends at 4 am, so finishing something at 1 am counts for the evening before.
-- Flow looks at the last days. Four finished things make a full day; habits and chores fill at most half of it, and 25 minutes of focus counts as one. A week of full days is deep flow. One quiet day costs a little, a second in a row costs more, and closing the day halves the cost. Today can only add.
+- Flow rises with full days. Four finished things make one. Long tasks count for their length, 25 minutes of focus counts as one thing, two hours of class take the place of one, and habits and chores fill at most half.
+- Two good weeks with a rest day each reach deep flow. One quiet day a week barely matters, several do, even spread out. Closing the day halves the cost, and a rough day costs nothing if something got done. Today can only add, and finishing more never lowers it.
 - At most three priorities a day.
 - Habits run on chosen weekdays. Chores come back a number of days after they were last done.
 - A class takes over the top of Today 20 minutes before it starts.
@@ -26,6 +27,13 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - During a class, Today offers to add homework for it. New coursework picks the course being taught, up to half an hour after class, and can be due before the next class in one tap.
 - A course has its own page with its open work and its classes.
 - Closing a form with something typed offers it back.
+
+## Why flow moves at this pace
+No study measures "flow over weeks", so this is a model built on the closest evidence. The numbers are at the top of the flow part in `src/data/plan.ts`.
+- **Two weeks to get deep.** Sustained attention improved after two weeks without mobile internet ([Castelo and others, 2025](https://academic.oup.com/pnasnexus/article/4/2/pgaf017/8016017)). Two weeks of mindfulness classes reduced mind-wandering in 48 students ([Mrazek and others, 2013](https://journals.sagepub.com/doi/10.1177/0956797612459659)).
+- **Fast at first, then slower.** Habits form along such a curve and took 66 days on average, from 18 to 254 ([Lally and others, 2009](https://www.ucl.ac.uk/news/2009/aug/how-long-does-it-take-form-habit)). After that long, flow fades half as fast.
+- **One missed day hardly counts, many do.** From the same study ([summary](https://bps.org.uk/research-digest/how-form-habit)).
+- **Our own choices, not research:** four things for a full day, the names of the levels, how fast flow fades, and that closing a day halves the cost. Adjust them after a month of real use.
 
 ## Design
 - The backdrop is a sky over the sea that follows the real time: morning, midday, evening, night. Closing the day brings the night. Settings can fix one sky.

@@ -107,41 +107,87 @@ describe('runs', () => {
 })
 
 describe('flow', () => {
-  /** One entry per day, oldest first, ending today: how many tasks were finished. A dash is a closed day with nothing done. */
-  const after = (...days: (number | '-')[]) => {
+  type Past = { tasks?: number; habits?: number; closed?: boolean; minimum?: boolean }
+  const X: Past = { tasks: 4 }
+  const O: Past = {}
+  const REST: Past = { closed: true }
+  const times = (n: number, ...days: Past[]) => Array.from({ length: n }, () => days).flat()
+  /** One entry per day, oldest first, ending today. */
+  const after = (days: Past[], more: Partial<DB> = {}) => {
     const date = (i: number) => addDays(TODAY, i - days.length + 1)
     return make({
-      tasks: days.flatMap((n, i) => Array.from({ length: n === '-' ? 0 : n }, (_, k) => task(`${i}-${k}`, { doneOn: date(i) }))),
-      days: days.flatMap((n, i) => (n === '-' ? [{ ...base, id: date(i), closed: true }] : [])),
+      ...more,
+      tasks: [...days.flatMap((x, i) => Array.from({ length: x.tasks ?? 0 }, (_, k) => task(`${i}-${k}`, { doneOn: date(i) }))), ...(more.tasks ?? [])],
+      logs: days.flatMap((x, i) => Array.from({ length: x.habits ?? 0 }, (_, k) => ({ ...base, id: `${i}-${k}`, routineId: `${k}`, date: date(i) }))),
+      days: days.map((x, i) => ({ ...base, id: date(i), closed: x.closed, minimum: x.minimum })),
     })
   }
-  const level = (...days: (number | '-')[]) => flowOn(after(...days), TODAY).level
-  const WEEK = [4, 4, 4, 4, 4, 4, 4]
+  const level = (days: Past[], more?: Partial<DB>) => flowOn(after(days, more), TODAY).level
+  const GOOD_WEEK = [...times(6, X), REST]
+  const [STEADY, STRONG, DEEP] = [0.5, 0.8, 0.9]
 
-  it('starts at nothing and is deep after a week of full days', () => {
-    expect(level(0)).toBe(0)
-    expect(level(4)).toBeCloseTo(0.3)
-    expect(level(...WEEK)).toBeGreaterThan(0.9)
-    expect(flowOn(after(...WEEK), TODAY).full).toBe(7)
+  it('takes about two weeks to get deep, a rest day a week included', () => {
+    expect(level([])).toBe(0)
+    expect(level(times(3, X))).toBeLessThan(STEADY)
+    expect(level(times(7, X))).toBeLessThan(STRONG)
+    expect(level(times(10, X))).toBeLessThan(DEEP)
+    expect(level(times(14, X))).toBeGreaterThan(DEEP)
+    const two = times(2, ...GOOD_WEEK)
+    expect(level(two)).toBeLessThan(DEEP)
+    expect(level([...two, X, X])).toBeGreaterThan(DEEP)
+    expect(flowOn(after(two), TODAY).full).toBe(12)
   })
-  it('rises with everything finished, but thirty small tasks are still one full day', () => {
-    expect(level(4, 1)).toBeGreaterThan(level(4, 0))
-    expect(level(4, 2)).toBeGreaterThan(level(4, 1))
-    expect(level(30)).toBe(level(4))
+  it('needs real and regular work', () => {
+    expect(level(times(90, { habits: 5 }))).toBeLessThan(STRONG)
+    expect(level(times(13, X, ...times(6, O)))).toBeLessThan(0.2)
+    expect(level(times(45, X, O))).toBeLessThan(STRONG)
+    expect(level([{ tasks: 30 }])).toBe(level([X]))
   })
-  it('never falls during a day', () => expect(level(...WEEK, 0)).toBe(level(...WEEK)))
-  it('takes one quiet day lightly and a second in a row seriously', () => {
-    const [full, one, two] = [level(...WEEK, 0), level(...WEEK, 0, 0), level(...WEEK, 0, 0, 0)]
-    expect(one).toBeGreaterThan(0.7)
-    expect(two / one).toBeLessThan(one / full)
-    expect(level(...WEEK, 0, 0, 0, 0, 0, 0, 0, 0, 0)).toBeLessThan(0.1)
+  it('barely notices one quiet day a week, but does notice several, even spread out', () => {
+    const three = times(21, X)
+    expect(level([...three, O, X])).toBeGreaterThan(DEEP)
+    expect(level([...times(14, X), ...times(3, X, O), X])).toBeLessThan(level([...times(14, X), O, ...times(6, X)]) - 0.05)
   })
-  it('costs half as much when the day was closed', () =>
-    expect(level(...WEEK, 0) - level(...WEEK, '-', 0)).toBeCloseTo((level(...WEEK, 0) - level(...WEEK, 0, 0)) / 2))
-  it('counts habits for up to half a day, and 25 minutes of focus as one thing', () => {
-    const many = ['a', 'b', 'c', 'd', 'e'].flatMap((id) => logs(id, 0))
-    expect(flowOn(make({ logs: many }), TODAY).level).toBeCloseTo(0.15)
-    expect(flowOn(make({ logs: many, sessions: [{ ...base, id: 's', date: TODAY, minutes: 50 }] }), TODAY).level).toBeCloseTo(0.3)
+  it('fades over about two weeks, and more slowly once it is a habit', () => {
+    const [weeks, months] = [2, 10].map((n) => (off: number) => level([...times(n, ...GOOD_WEEK), ...times(off, O), O]))
+    expect(weeks(7)).toBeGreaterThan(0.3)
+    expect(weeks(21)).toBeLessThan(0.1)
+    expect(months(7) - weeks(7)).toBeGreaterThan(0.1)
+  })
+  it('never falls during a day', () => expect(level([...times(9, X), O])).toBe(level(times(9, X))))
+  it('costs half as much when the day was closed, and nothing on a rough day with something done', () => {
+    const full = level(times(9, X))
+    const cost = (x: Past) => full - level([...times(9, X), x, O])
+    expect(cost(REST)).toBeCloseTo(cost(O) / 2)
+    expect(cost({ tasks: 1, minimum: true })).toBeLessThan(0)
+    expect(cost({ minimum: true })).toBe(cost(O))
+  })
+  it('counts a long task for its length, without counting its focus time twice', () => {
+    const essay = (minutes: number) => ({ tasks: [task('essay', { doneOn: TODAY, minutes: 100 })], sessions: minutes ? [{ ...base, id: 's', taskId: 'essay', date: TODAY, minutes }] : [] })
+    expect(level([], essay(0))).toBe(level([X]))
+    expect(level([], essay(50))).toBe(level([X]))
+    expect(level([], { tasks: [task('call', { doneOn: TODAY, minutes: 5 })] })).toBe(level([{ tasks: 1 }]))
+  })
+  it('asks for less on a day full of classes', () => {
+    const classes = [{ ...base, id: 'c', courseId: 'x', day: 0, start: '09:00', end: '13:00' }]
+    expect(level([{ tasks: 2 }], { classes })).toBe(level([X]))
+    expect(level([{ tasks: 1 }], { classes })).toBeLessThan(level([X]))
+  })
+  it('does not change the past when something is deleted later', () => {
+    const gone = (deletedAt: string) => level([], { tasks: [task('t', { doneOn: addDays(TODAY, -1), deletedAt })] })
+    expect(gone(at(12).toISOString())).toBeGreaterThan(0)
+    expect(gone(new Date(2026, 11, 27, 12).toISOString())).toBe(0)
+  })
+  it('never punishes doing more, or closing a day', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let round = 0; round < 300; round++) {
+      const days: Past[] = Array.from({ length: 25 }, () => ({ tasks: Math.floor(random() * 6), habits: Math.floor(random() * 4), closed: random() < 0.4, minimum: random() < 0.15 }))
+      const i = Math.floor(random() * days.length)
+      const change = (x: Partial<Past>) => level(days.map((day, k) => (k === i ? { ...day, ...x } : day)))
+      expect(change({ tasks: days[i].tasks! + 1 })).toBeGreaterThanOrEqual(level(days) - 1e-12)
+      expect(change({ closed: true })).toBeGreaterThanOrEqual(level(days) - 1e-12)
+    }
   })
 })
 
