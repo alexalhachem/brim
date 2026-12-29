@@ -49,6 +49,14 @@ export function toggleStar(t: Task, date: string) {
 export const moveToTomorrow = (t: Task, today: string) =>
   put('tasks', { id: t.id, plan: addDays(today, 1), star: undefined })
 
+/** Moves tasks to tomorrow, and can take it back. */
+export function putOff(tasks: Task[], today: string) {
+  tasks.forEach((t) => moveToTomorrow(t, today))
+  toast(tasks.length === 1 ? 'Moved to tomorrow' : `Moved ${tasks.length} tasks to tomorrow`, {
+    label: 'Undo', run: () => tasks.forEach((t) => put('tasks', { id: t.id, plan: t.plan, star: t.star })),
+  })
+}
+
 /** Deleting an exam takes its open revision sessions with it. */
 export function removeWithUndo(table: Table, id: string, name: string) {
   const ids = [id, ...(table === 'tasks' ? openSessions(id).map((t) => t.id) : [])]

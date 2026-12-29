@@ -8,12 +8,13 @@ export type Tab = 'today' | 'uni' | 'tasks' | 'habits'
 export type Sheet =
   | { type: 'task'; id?: string; preset?: Partial<Task> }
   | { type: 'routine'; id?: string; preset?: Partial<Routine> }
-  | { type: 'class'; id?: string; day?: number }
-  | { type: 'course'; id?: string }
+  | { type: 'class'; id?: string; day?: number; courseId?: string }
+  | { type: 'course'; id: string }
+  | { type: 'course-form'; id?: string }
   | { type: 'areas' }
   | { type: 'settings' }
   | { type: 'focus'; taskId?: string }
-  | { type: 'revision'; examId: string }
+  | { type: 'revision'; examId: string; topics?: string }
   | { type: 'close-day' }
 
 const tabs: Tab[] = ['today', 'uni', 'tasks', 'habits']

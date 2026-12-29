@@ -1,6 +1,6 @@
 import { CalendarDays, ListChecks, Plus, Repeat, Sun } from 'lucide-react'
-import { addDays } from './data/dates'
-import { dayPlan } from './data/plan'
+import { addDays, minuteOf } from './data/dates'
+import { currentCourse, dayPlan } from './data/plan'
 import { db, saveFailed } from './data/store'
 import { Focus, shownTime, useTimerEnd } from './focus/Focus'
 import { timer } from './focus/timer'
@@ -16,6 +16,7 @@ import { Sky } from './sky/Sky'
 import { skyAt } from './sky/sky'
 import { Toast } from './ui/parts'
 import { go, open, sheet, tab, useNow, useToday, type Tab } from './ui/ui'
+import { Course } from './uni/Course'
 import { ClassForm, CourseForm } from './uni/forms'
 import { Revision } from './uni/Revision'
 import { Uni } from './uni/Uni'
@@ -30,7 +31,7 @@ const TABS: { id: Tab; label: string; icon: typeof Sun }[] = [
 /** The + button adds whatever fits the screen you are on. */
 function add(current: Tab, today: string, closed: boolean) {
   if (current === 'habits') open({ type: 'routine' })
-  else if (current === 'uni') open({ type: 'task', preset: { areaId: 'uni', kind: 'homework' } })
+  else if (current === 'uni') open({ type: 'task', preset: { areaId: 'uni', kind: 'homework', courseId: currentCourse(db.get(), today, minuteOf(new Date())) } })
   // Once the day is closed, new tasks belong to tomorrow.
   else open({ type: 'task', preset: current === 'today' ? { plan: closed ? addDays(today, 1) : today } : undefined })
 }
@@ -40,12 +41,13 @@ function OpenSheet() {
   switch (s?.type) {
     case 'task': return <TaskForm key={s.id} id={s.id} preset={s.preset} />
     case 'routine': return <RoutineForm key={s.id} id={s.id} preset={s.preset} />
-    case 'class': return <ClassForm key={s.id} id={s.id} day={s.day} />
-    case 'course': return <CourseForm key={s.id} id={s.id} />
+    case 'class': return <ClassForm key={s.id} id={s.id} day={s.day} courseId={s.courseId} />
+    case 'course': return <Course key={s.id} id={s.id} />
+    case 'course-form': return <CourseForm key={s.id} id={s.id} />
     case 'areas': return <AreasForm />
     case 'settings': return <SettingsSheet />
     case 'focus': return <Focus taskId={s.taskId} />
-    case 'revision': return <Revision key={s.examId} examId={s.examId} />
+    case 'revision': return <Revision key={s.examId} examId={s.examId} draft={s.topics} />
     case 'close-day': return <CloseDay />
     default: return null
   }

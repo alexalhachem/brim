@@ -11,6 +11,19 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Brim" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Paints the right sky colour before anything has loaded, so opening the app never flashes white. Same hours as src/sky/sky.ts. -->
+    <style>html{background:#7fabba}html[data-sky=dawn]{background:#93aec1}html[data-sky=dusk]{background:#22334a}html[data-sky=night]{background:#10253a}</style>
+    <script>
+      {
+        const h = new Date().getHours()
+        let sky = h < 5 || h > 20 ? 'night' : h < 10 ? 'dawn' : h < 17 ? 'day' : 'dusk'
+        try {
+          const chosen = JSON.parse(localStorage.getItem('brim.db')).settings.sky
+          if (chosen && chosen !== 'auto') sky = chosen
+        } catch {}
+        document.documentElement.dataset.sky = sky
+      }
+    </script>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>

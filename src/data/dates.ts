@@ -31,6 +31,8 @@ export const weekday = (s: string) => (parseDate(s).getDay() + 6) % 7
 export const longDate = (s: string) =>
   parseDate(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 
+export const minuteOf = (d: Date) => d.getHours() * 60 + d.getMinutes()
+
 export const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
   return h * 60 + m

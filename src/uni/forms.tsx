@@ -35,12 +35,12 @@ export function CourseForm({ id }: { id?: string }) {
   )
 }
 
-export function ClassForm({ id, day }: { id?: string; day?: number }) {
+export function ClassForm({ id, day, courseId }: { id?: string; day?: number; courseId?: string }) {
   const d = db.use()
   const today = useToday()
   const courses = live(d.courses)
   const old = d.classes.find((c) => c.id === id)
-  const [c, setC] = useState<Partial<ClassSlot>>(() => old ?? { courseId: courses.at(-1)?.id, day: day ?? weekday(today), start: '09:00', end: '10:30' })
+  const [c, setC] = useState<Partial<ClassSlot>>(() => old ?? { courseId: courseId ?? courses.at(-1)?.id, day: day ?? weekday(today), start: '09:00', end: '10:30' })
   const [error, setError] = useState('')
   const set = (p: Partial<ClassSlot>) => { setC((x) => ({ ...x, ...p })); setError('') }
   const save = (another: boolean) => {
@@ -72,7 +72,7 @@ export function ClassForm({ id, day }: { id?: string; day?: number }) {
           ? <button type="button" className="text-button" onClick={() => { removeWithUndo('classes', old.id, 'class'); close() }}>Delete class</button>
           : <>
               <button type="button" className="button button-quiet" onClick={() => save(true)}>Save and add another</button>
-              <button type="button" className="text-button" onClick={() => open({ type: 'course' })}>New course</button>
+              <button type="button" className="text-button" onClick={() => open({ type: 'course-form' })}>New course</button>
             </>}
       </div>
     </SheetFrame>

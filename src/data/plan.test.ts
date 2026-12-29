@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
 import { addDays, dayOf, dueLabel, weekday } from './dates'
 import { spreadAgain, toggleTask, removeWithUndo } from './actions'
-import { choreDueIn, closedRun, dayLoad, dayPlan, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
+import { canWait, choreDueIn, closedRun, currentCourse, dayLoad, dayPlan, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
 import { skyAt } from '../sky/sky'
 import { db, defaultSettings, emptyDB, live, readDB } from './store'
 import { toasts } from '../ui/ui'
@@ -205,6 +205,30 @@ describe('weekly tasks', () => {
     toggleTask(live(db.get().tasks).find((t) => t.id !== 'p')!, addDays(TODAY, 7))
     expect(live(db.get().tasks).map((t) => t.due)).toEqual([TODAY, addDays(TODAY, 7), addDays(TODAY, 14)])
   })
+})
+
+describe('a day that is too full', () => {
+  const full = (tasks: Task[]) => {
+    const d = make({ tasks })
+    const p = dayPlan(d, TODAY, at(20)) // two hours left
+    return canWait(d, p, TODAY).map((t) => t.id)
+  }
+  it('moves the least urgent, and only as much as needed', () => {
+    const tasks = [task('star', { star: TODAY, minutes: 60 }), task('a', { plan: TODAY, due: addDays(TODAY, 2), minutes: 60 }), task('b', { plan: TODAY, due: addDays(TODAY, 5), minutes: 60 })]
+    expect(full(tasks)).toEqual(['b'])
+    expect(full([...tasks, task('c', { plan: TODAY, due: addDays(TODAY, 9), minutes: 30 })])).toEqual(['c', 'b'])
+  })
+  it('keeps priorities, what is due, and revision for an exam tomorrow', () => {
+    expect(full([
+      task('star', { star: TODAY, minutes: 90 }), task('due', { due: TODAY, minutes: 90 }), task('unknown', { plan: TODAY }),
+      task('exam', { kind: 'exam', due: addDays(TODAY, 1) }), task('session', { examId: 'exam', plan: TODAY, minutes: 90 }),
+    ])).toEqual([])
+  })
+})
+
+it('knows which course homework is most likely for', () => {
+  const d = make({ classes: [{ ...base, id: 'a', courseId: 'x', day: 0, start: '09:00', end: '10:30' }, { ...base, id: 'b', courseId: 'y', day: 0, start: '10:45', end: '12:00' }] })
+  expect([8 * 60, 10 * 60, 10 * 60 + 40, 10 * 60 + 50, 12 * 60 + 20, 13 * 60].map((m) => currentCourse(d, TODAY, m))).toEqual([undefined, 'x', 'x', 'y', 'y', undefined])
 })
 
 it('adds up what a day already holds', () => {

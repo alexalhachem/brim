@@ -1,14 +1,15 @@
 import { Play, Settings, Timer } from 'lucide-react'
 import { useState } from 'react'
-import { toggleRoutine, toggleTask } from '../data/actions'
+import { putOff, toggleRoutine, toggleTask } from '../data/actions'
 import { addDays, duration, longDate, toMinutes } from '../data/dates'
-import { byUrgency, classesOn, closedRun, dayPlan, focusedOn } from '../data/plan'
+import { byUrgency, canWait, classesOn, closedRun, dayPlan, focusedOn } from '../data/plan'
 import { db, live, put } from '../data/store'
 import type { DB, Routine } from '../data/types'
 import { choreMeta, habitMeta } from '../habits/Habits'
 import { taskMeta, TaskRow } from '../tasks/TaskRow'
 import { Arc } from '../ui/Arc'
 import { Check, DoneButton } from '../ui/parts'
+import { Swipe } from '../ui/Swipe'
 import { useGlide } from '../ui/useGlide'
 import { open, useNow, useToday } from '../ui/ui'
 import { start } from '../focus/timer'
@@ -23,10 +24,12 @@ export function Today() {
   const total = p.done + p.left
   // The timetable keeps the whole day. Here, a class that is over or already in the headline only takes up space.
   const classes = p.classes.filter((c) => toMinutes(c.end) > p.minute && !(p.next?.type === 'class' && p.next.slot === c))
+  const waiting = p.overloaded ? canWait(d, p, today) : []
   const page = useGlide()
   const [inSafari, setInSafari] = useState(needsInstall)
   const isNew = !live(d.tasks).length && !live(d.routines).length && !live(d.classes).length
 
+  const classNow = p.next?.type === 'class' ? p.next.slot.courseId : undefined
   const nextTask = p.next?.type === 'task' ? p.next.task : undefined
   const nextRoutine = p.next?.type === 'routine' ? p.next.routine : undefined
   const tasks = p.tasks.filter((t) => t !== nextTask)
@@ -67,6 +70,8 @@ export function Today() {
         )}
       </div>
 
+      <div className="now-slot">
+      <Swipe label="Tomorrow" off={p.closed || !nextTask} onSwipe={() => nextTask && putOff([nextTask], today)}>
       <div className="now panel" key={p.closed ? 'closed' : nextTask?.id ?? nextRoutine?.id ?? (p.next?.type === 'class' ? p.next.slot.id : 'none')}>
         {p.closed ? (
           <>
@@ -76,10 +81,13 @@ export function Today() {
           </>
         ) : p.next?.type === 'class' ? (
           <>
-            <h1>{course(p.next.slot.courseId)}</h1>
+            <h1><button type="button" onClick={() => open({ type: 'course', id: classNow! })}>{course(classNow!)}</button></h1>
             <p className="now-meta">
               {[p.next.slot.room, p.next.running ? `${duration(p.next.minutes)} left` : p.next.minutes ? `starts in ${duration(p.next.minutes)}` : 'starts now'].filter(Boolean).join(', ')}
             </p>
+            <div className="now-actions">
+              <button type="button" className="button button-quiet" onClick={() => open({ type: 'task', preset: { areaId: 'uni', kind: 'homework', courseId: classNow } })}>Add homework</button>
+            </div>
           </>
         ) : nextTask ? (
           <>
@@ -108,7 +116,7 @@ export function Today() {
             <h1>Set up your week</h1>
             <p className="now-meta">Enter your classes once. After that, this screen tells you what to do next, every day.</p>
             <div className="now-actions">
-              <button type="button" className="button" onClick={() => open({ type: 'course' })}>Add a course</button>
+              <button type="button" className="button" onClick={() => open({ type: 'course-form' })}>Add a course</button>
               <button type="button" className="button button-quiet" onClick={() => open({ type: 'task', preset: { plan: today } })}>Add a task</button>
             </div>
             <button type="button" className="text-button" onClick={() => open({ type: 'routine' })}>Or start with a habit</button>
@@ -127,9 +135,14 @@ export function Today() {
           </>
         )}
       </div>
+      </Swipe>
+      </div>
 
       {!p.closed && p.overloaded && (
-        <p className="notice panel">You have planned {duration(p.planned)}, but only {duration(p.free)} is free before 22:00. Move something to tomorrow.</p>
+        <div className="notice panel">
+          <p>You have planned {duration(p.planned)}, but only {duration(p.free)} is free before 22:00.{!waiting.length && ' All of it is due or a priority, so something has to give.'}</p>
+          {!!waiting.length && <button type="button" className="button button-quiet" onClick={() => putOff(waiting, today)}>{waiting.length === 1 ? `Move "${waiting[0].title}" to tomorrow` : `Move ${waiting.length} tasks to tomorrow`}</button>}
+        </div>
       )}
 
       {!!classes.length && !p.closed && (
@@ -138,7 +151,7 @@ export function Today() {
           <ul className="tiles">
             {classes.map((c) => (
               <li key={c.id}>
-                <button type="button" className="tile" onClick={() => open({ type: 'class', id: c.id })}>
+                <button type="button" className="tile" onClick={() => open({ type: 'course', id: c.courseId })}>
                   <span className="tile-big">{c.start}</span>
                   <span className="row-title">{course(c.courseId)}</span>
                   <span className="row-meta">{[c.room, `until ${c.end}`].filter(Boolean).join(', ')}</span>

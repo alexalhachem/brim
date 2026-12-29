@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addDays, DAY_NAMES, daysBetween, duration, relativeDay, toMinutes, weekday } from '../data/dates'
+import { addDays, DAY_NAMES, daysBetween, duration, minuteOf, relativeDay, toMinutes, weekday } from '../data/dates'
 import { byUrgency, nextClass, waitsWithExam } from '../data/plan'
 import { db, live } from '../data/store'
 import { revisionProgress, TaskRow } from '../tasks/TaskRow'
@@ -61,7 +61,7 @@ export function Uni() {
       {view === 'week' && (
         <>
           {!classes.length && (
-            <Empty action={courses.length ? 'Add a class' : 'Add your first course'} onAction={() => open(courses.length ? { type: 'class' } : { type: 'course' })}>
+            <Empty action={courses.length ? 'Add a class' : 'Add your first course'} onAction={() => open(courses.length ? { type: 'class' } : { type: 'course-form' })}>
               Enter your week once. Each class then appears on Today by itself.
             </Empty>
           )}
@@ -105,12 +105,12 @@ export function Uni() {
 
       {view === 'courses' && (
         <>
-          {!courses.length && <Empty action="Add a course" onAction={() => open({ type: 'course' })}>Courses tie your classes, homework and exams together.</Empty>}
+          {!courses.length && <Empty action="Add a course" onAction={() => open({ type: 'course-form' })}>Courses tie your classes, homework and exams together.</Empty>}
           {!!courses.length && (
             <ul className="rows rows-plain">
               {courses.map((c) => {
                 const n = work.filter((t) => t.courseId === c.id).length
-                const next = nextClass(d, c.id, today, now.getHours() * 60 + now.getMinutes())
+                const next = nextClass(d, c.id, today, minuteOf(now))
                 return (
                   <li key={c.id} className="row">
                     <button type="button" className="row-main" onClick={() => open({ type: 'course', id: c.id })}>
@@ -122,7 +122,7 @@ export function Uni() {
               })}
             </ul>
           )}
-          {!!courses.length && <button type="button" className="button button-quiet" onClick={() => open({ type: 'course' })}>Add a course</button>}
+          {!!courses.length && <button type="button" className="button button-quiet" onClick={() => open({ type: 'course-form' })}>Add a course</button>}
         </>
       )}
     </main>

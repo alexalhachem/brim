@@ -1,8 +1,8 @@
 import { Play } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { removeWithUndo, spreadAgain } from '../data/actions'
 import { addDays, duration, relativeDay } from '../data/dates'
-import { nextWeekly, sessionsOf } from '../data/plan'
+import { nextClass, nextWeekly, sessionsOf } from '../data/plan'
 import { db, live, put } from '../data/store'
 import type { Task, TaskKind } from '../data/types'
 import { readWords, type Words } from '../data/words'
@@ -23,7 +23,7 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
   const areas = live(d.areas)
   const courses = live(d.courses)
   const [t, setT] = useState<Partial<Task>>(() => {
-    if (old) return old
+    if (old) return { ...old, ...preset }
     const areaId = areas.some((a) => a.id === preset?.areaId) ? preset!.areaId : areas.find((a) => a.id !== 'uni')?.id ?? areas[0]?.id
     return { kind: 'task', ...preset, areaId }
   })
@@ -46,9 +46,11 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
   const decide = (p: Partial<Task>) => setT({ ...shown, title: words?.title ?? t.title, ...p })
 
   /** Returns the saved task, or nothing if it has no name yet. */
+  const settled = useRef(false)
   const save = (): Task | undefined => {
     const title = (words?.title ?? t.title)?.trim()
     if (!title) return void setError('Give it a name first.')
+    settled.current = true
     const id = put('tasks', { ...shown, title, kind: isUni ? t.kind : 'task', courseId: isUni ? t.courseId || undefined : undefined })
     return db.get().tasks.find((x) => x.id === id)
   }
@@ -65,6 +67,18 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
     const saved = save()
     if (saved) open(next(saved.id))
   }
+
+  // Closed by accident with something typed: offer it back instead of losing it.
+  const draft = useRef(t)
+  useEffect(() => { draft.current = t })
+  useEffect(() => () => {
+    const { current } = draft
+    const unchanged = old && JSON.stringify(current) === JSON.stringify(old)
+    if (settled.current || !current.title?.trim() || unchanged) return
+    toast(old ? 'Changes not saved' : 'Task not saved', { label: 'Bring it back', run: () => open({ type: 'task', id, preset: current }) })
+  }, [])
+
+  const upcoming = isUni && t.courseId && !shown.due ? nextClass(d, t.courseId, today, 24 * 60) : undefined
 
   return (
     <SheetFrame title={old ? 'Edit task' : 'New task'} action="Save" onSubmit={saveAndClose}>
@@ -108,9 +122,12 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
         )}
         {shown.plan && shown.plan >= today && <LoadHint date={shown.plan} except={old?.id} />}
       </div>
-      <Field label="Deadline">
-        <input type="date" value={shown.due ?? ''} onChange={(e) => decide({ due: e.target.value || undefined })} />
-      </Field>
+      <div className="field">
+        <Field label="Deadline">
+          <input type="date" value={shown.due ?? ''} onChange={(e) => decide({ due: e.target.value || undefined })} />
+        </Field>
+        {upcoming && <button type="button" className="button button-quiet button-small" onClick={() => decide({ due: upcoming.date })}>Before the next class, {relativeDay(upcoming.date, today)}</button>}
+      </div>
       {more ? (
         <>
           <Stepper label="Time needed" value={shown.minutes} step={15} empty="Not set" unit={duration} onChange={(minutes) => decide({ minutes })} />
@@ -130,7 +147,7 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
           {t.kind === 'exam' && isUni && t.due && t.due > today
             ? <button type="button" className="button button-quiet" onClick={() => saveAndOpen((examId) => ({ type: 'revision', examId }))}>{revisionProgress(d, old) ? 'See revision' : 'Plan revision'}</button>
             : <button type="button" className="button button-quiet" onClick={() => saveAndOpen((taskId) => ({ type: 'focus', taskId }))}><Play size={18} />Focus on this</button>}
-          <button type="button" className="text-button" onClick={() => { removeWithUndo('tasks', old.id, `"${old.title}"`); close() }}>Delete task</button>
+          <button type="button" className="text-button" onClick={() => { settled.current = true; removeWithUndo('tasks', old.id, `"${old.title}"`); close() }}>Delete task</button>
         </div>
       )}
     </SheetFrame>

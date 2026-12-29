@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { spreadAgain, toggleTask } from '../data/actions'
 import { DAY_NAMES, daysBetween, duration, relativeDay, weekday } from '../data/dates'
 import { planRevision, sessionsOf } from '../data/plan'
@@ -10,13 +10,20 @@ import { close, open, toast, useToday } from '../ui/ui'
 const sessions = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`
 
 /** Turns an exam and its topics into sessions on the days before it. */
-export function Revision({ examId }: { examId: string }) {
+export function Revision({ examId, draft = '' }: { examId: string; draft?: string }) {
   const d = db.use()
   const today = useToday()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(draft)
   const [minutes, setMinutes] = useState(45)
   const [error, setError] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(!!draft)
+  // Closed by accident with topics typed: offer them back.
+  const typed = useRef(text)
+  useEffect(() => { typed.current = text })
+  useEffect(() => () => {
+    const topics = typed.current
+    if (topics.trim()) toast('Topics not saved', { label: 'Bring them back', run: () => open({ type: 'revision', examId, topics }) })
+  }, [])
   const exam = d.tasks.find((t) => t.id === examId)
   if (!exam?.due) return null
 
@@ -33,6 +40,7 @@ export function Revision({ examId }: { examId: string }) {
   const save = () => {
     if (!plan.length) return setError('Write at least one topic first.')
     plan.forEach((p) => put('tasks', { title: p.title, areaId: exam.areaId, kind: 'revision', courseId: exam.courseId, examId, plan: p.date, minutes }))
+    setText('')
     toast(`${sessions(plan.length)} planned, starting ${relativeDay(plan[0].date, today)}`)
     close()
   }

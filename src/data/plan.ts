@@ -146,6 +146,24 @@ export function nextClass(d: DB, courseId: string, today: string, minute: number
   }
 }
 
+/** What can wait when a day is too full. Least urgent first, never a priority or something that is due. */
+export function canWait(d: DB, p: { tasks: Task[]; planned: number; free: number }, today: string) {
+  const tomorrow = addDays(today, 1)
+  let over = p.planned - p.free
+  return [...p.tasks].reverse().filter((t) => {
+    const exam = t.examId && d.tasks.find((x) => x.id === t.examId)
+    const cannot = t.star === today || (t.due && t.due <= today) || (exam && exam.due && exam.due <= tomorrow)
+    if (over <= 0 || !t.minutes || cannot) return false
+    over -= t.minutes
+    return true
+  })
+}
+
+/** The course that is being taught now, or was in the last half hour. New homework is most likely for that one. */
+export function currentCourse(d: DB, today: string, minute: number) {
+  return classesOn(d, today).findLast((c) => toMinutes(c.start) <= minute && minute <= toMinutes(c.end) + 30)?.courseId
+}
+
 /** What a day already holds. `from` skips classes that are over, `except` leaves out the task being edited. */
 export function dayLoad(d: DB, date: string, from = 0, except?: string) {
   const tasks = live(d.tasks).filter((t) => !t.doneOn && t.id !== except && (t.star ?? t.plan ?? t.due) === date)

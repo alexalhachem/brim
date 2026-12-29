@@ -19,7 +19,11 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - Revision for an exam is one session per topic, in order, on the lighter days before it, and a last session over everything the day before. Missed sessions can be given new days in one tap. Sessions planned for later stay with their exam and out of the lists.
 - An exam within 14 days without revision shows under "Coming up".
 - Finishing a weekly task adds the next one a week later. Homework that ends in a number counts up.
-- Today warns when time estimates do not fit between now and 22:00, minus classes.
+- Today warns when time estimates do not fit between now and 22:00, minus classes. One tap then moves the least urgent tasks to tomorrow, never a priority or something that is due.
+- Pulling a task to the left moves it to tomorrow. Every move can be undone.
+- During a class, Today offers to add homework for it. New coursework picks the course being taught, up to half an hour after class, and can be due before the next class in one tap.
+- A course has its own page with its open work and its classes.
+- Closing a form with something typed offers it back.
 
 ## Design
 - The backdrop is a sky over the sea that follows the real time: morning, midday, evening, night. Closing the day brings the night. Settings can fix one sky.
@@ -30,7 +34,8 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
 - The add button sits outside the bar, so it never moves when the active tab changes width.
 - Numbers are set with minus and plus buttons, so the keyboard stays closed. Forms show the essentials first.
-- Only the floating bar and the area behind the clock use blur. Blurring every panel would make scrolling stutter.
+- An iPhone always draws its clock in white, so the sky deepens towards the top, and the page dissolves into it while scrolling.
+- Only the floating bar uses blur. Blurring every panel would make scrolling stutter.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
 ## Status
@@ -54,6 +59,7 @@ Grades, notes, statistics, a separate Work tab.
 
 ## Known limits
 - Data lives only on the device it was entered on, until sync exists.
+- Apple does not let web apps vibrate from code since iOS 26.5, so a tick cannot be felt.
 - An iPhone will not let a web app ring from a locked screen. The timer keeps the screen on instead, and the time stays correct either way.
 
 ## Code
