@@ -124,6 +124,15 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   )
 }
 
+/** A date that may be empty, and then says so. */
+export function DateInput({ value, none, onChange }: { value?: string; none: string; onChange: (v: string | undefined) => void }) {
+  return (
+    <span className="date" data-none={none}>
+      <input type="date" value={value ?? ''} data-empty={value ? undefined : ''} onChange={(e) => onChange(e.target.value || undefined)} />
+    </span>
+  )
+}
+
 /** Changes a number with taps, so the keyboard never has to open. */
 export function Stepper({ label, value, step = 5, min = step, max = 600, unit, empty, onChange }: {
   label: string

@@ -6,7 +6,7 @@ import { nextClass, nextWeekly, sessionsOf } from '../data/plan'
 import { db, live, put } from '../data/store'
 import type { Task, TaskKind } from '../data/types'
 import { readWords, type Words } from '../data/words'
-import { Choice, Field, SheetFrame, Stepper } from '../ui/parts'
+import { Choice, DateInput, Field, SheetFrame, Stepper } from '../ui/parts'
 import { close, open, toast, useToday, type Sheet } from '../ui/ui'
 import { LoadHint } from './LoadHint'
 import { revisionProgress } from './TaskRow'
@@ -124,7 +124,7 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
       </div>
       <div className="field">
         <Field label="Deadline">
-          <input type="date" value={shown.due ?? ''} onChange={(e) => decide({ due: e.target.value || undefined })} />
+          <DateInput none="No deadline" value={shown.due} onChange={(due) => decide({ due })} />
         </Field>
         {upcoming && <button type="button" className="button button-quiet button-small" onClick={() => decide({ due: upcoming.date })}>Before the next class, {relativeDay(upcoming.date, today)}</button>}
       </div>

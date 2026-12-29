@@ -38,6 +38,7 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 ## Design
 - The backdrop is a sky over the sea that follows the real time: morning, midday, evening, night. Closing the day brings the night. Settings can fix one sky.
 - Morning and midday use dark text on pale frosted panels. Evening and night use white text on deep ones. All values are in `src/styles/tokens.css`.
+- The next thing to do sits on the most solid panel, everything below it on quieter ones.
 - One typeface, Hanken Grotesk: thin for numbers, medium for text. Actions are pills, black or white.
 - The sun is the only warm accent. Motion confirms an action, shows time passing or shows flow, nothing else.
 - The icon is a bowl filled to the brim with the sun above it. It also reads as the sun over the sea. `public/icon.svg` is the original of all sizes.
@@ -48,6 +49,10 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - An iPhone always draws its clock in white, so the sky deepens towards the top, and the page dissolves into it while scrolling.
 - Since iOS 26 an iPhone also blurs installed web apps up to 40px below the clock, and a page cannot turn that off. Content starts below that line (`--top` in `tokens.css`); only the sky lies under it.
 - Only the floating bar uses blur. Blurring every panel would make scrolling stutter.
+- One way to switch views everywhere, a bar with the choices in it. Settings that belong together share one card.
+- Habit days in a row join into one shape, so a run can be seen without counting.
+- A single class or exam is one row. Two or more sit side by side.
+- Tried and dropped: a scroll-driven animation for the fade behind the clock. Browsers keep its last state on pages too short to scroll.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
 ## Status

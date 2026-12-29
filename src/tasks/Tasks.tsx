@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { byUrgency, waitsWithExam } from '../data/plan'
 import { db, live } from '../data/store'
-import { Empty } from '../ui/parts'
+import { Choice, Empty } from '../ui/parts'
 import { useGlide } from '../ui/useGlide'
 import { open, useToday } from '../ui/ui'
 import { TaskRow } from './TaskRow'
@@ -26,11 +26,8 @@ export function Tasks() {
         <h1>Tasks</h1>
         <button type="button" className="text-button" onClick={() => open({ type: 'areas' })}>Edit areas</button>
       </header>
-      <div className="filter" role="group" aria-label="Filter by area">
-        {[{ id: 'all', name: 'All' }, ...areas].map((a) => (
-          <button type="button" key={a.id} aria-pressed={a.id === (area?.id ?? 'all')} onClick={() => setArea(a.id)}>{a.name}</button>
-        ))}
-      </div>
+      <Choice label="Filter by area" value={area?.id ?? 'all'} onChange={setArea}
+        options={[{ value: 'all', label: 'All' }, ...areas.map((a) => ({ value: a.id, label: a.name }))]} />
       {!openTasks.length && (
         <Empty action="Add a task" onAction={() => open({ type: 'task', preset: area && { areaId: area.id } })}>
           {area ? `Nothing open in ${area.name}.` : 'Nothing open. Put everything on your mind in here, then forget it until its day comes.'}

@@ -9,21 +9,22 @@ export const flowWord = (level: number) => WORDS.find(([from]) => level >= from)
 
 /** Each wave has its own length and pace, so together they never repeat. `from` is the level at which it appears. */
 const WAVES = [
-  { length: 132, y: 0, height: 9, seconds: 9, from: -1 },
-  { length: 178, y: 5, height: 10, seconds: 14, from: 0.15 },
-  { length: 104, y: 10, height: 7, seconds: 6, from: 0.45 },
-  { length: 216, y: 15, height: 11, seconds: 19, from: 0.7 },
+  { length: 168, y: 0, height: 9, seconds: 11, from: -1 },
+  { length: 196, y: 10, height: 7, seconds: 16, from: 0.15 },
+  { length: 148, y: 19, height: 5, seconds: 12, from: 0.45 },
+  { length: 224, y: 27, height: 5, seconds: 22, from: 0.7 },
 ]
-const TOP = 26
 const HEIGHT = 66
 const WIDTH = 1500
 
-/** Crests are narrower than troughs, as on real water. */
+/** Crests are narrower than troughs, as on real water. The lines spread as they appear, so they never tangle. */
 function wave({ length, y, height }: (typeof WAVES)[number], strength: number) {
+  const top = 28 - 14 * Math.min(1, strength * 1.4)
+  const spread = y * Math.min(1, 0.6 + strength * 0.4)
   let d = ''
   for (let x = 0; x <= WIDTH; x += 5) {
     const a = (x / length) * Math.PI * 2
-    d += `${x ? 'L' : 'M'}${x} ${(TOP + strength * (y - height * (Math.sin(a) + Math.cos(a * 2) * -0.28))).toFixed(2)}`
+    d += `${x ? 'L' : 'M'}${x} ${(top + spread - strength * height * (Math.sin(a) + Math.cos(a * 2) * -0.28)).toFixed(2)}`
   }
   return d
 }

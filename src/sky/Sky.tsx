@@ -9,5 +9,11 @@ export function Sky({ name, calm }: { name: SkyName; calm: boolean }) {
     document.documentElement.dataset.sky = name
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COLOR[name])
   }, [name])
+  // Once the page scrolls, it has to dissolve before it reaches the clock. See body::before in app.css.
+  useEffect(() => {
+    const check = () => document.documentElement.toggleAttribute('data-scrolled', scrollY > 20)
+    addEventListener('scroll', check, { passive: true })
+    return () => removeEventListener('scroll', check)
+  }, [])
   return <div className={calm ? 'sky sky-calm' : 'sky'} aria-hidden="true"><div key={name} className="sky-image" /></div>
 }
