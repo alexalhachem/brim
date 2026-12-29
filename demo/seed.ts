@@ -39,7 +39,21 @@ const sample: DB = {
   days: [1, 2, 3].map((n) => ({ id: day(-n), closed: true, updatedAt })),
 }
 
-if (!db.get().tasks.length && !db.get().routines.length) db.set(sample)
+/** Fills the last days, so the preview can show any flow level. A real one takes a week to build. */
+const FULL_DAYS = [0, 1, 2, 4, 9]
+const withFlow = (d: DB, step: number): DB => ({
+  ...d,
+  tasks: [
+    ...d.tasks.filter((t) => !t.id.startsWith('past')),
+    ...Array.from({ length: FULL_DAYS[step] * 4 }, (_, i) => task(`past${i}`, 'Done before', { doneOn: day(-1 - Math.floor(i / 4)) })),
+  ],
+  logs: step ? d.logs : d.logs.filter((l) => l.date === today),
+})
+addEventListener('message', (e) => {
+  if (e.source === parent && FULL_DAYS[e.data?.flow] !== undefined) db.set(withFlow(db.get(), e.data.flow))
+})
+
+if (!db.get().tasks.length && !db.get().routines.length) db.set(withFlow(sample, 2))
 
 // Inside the drawn phone, leave room for its status bar and home indicator.
 if (location.hash === '#framed') {

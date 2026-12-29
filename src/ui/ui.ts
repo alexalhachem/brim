@@ -15,6 +15,7 @@ export type Sheet =
   | { type: 'settings' }
   | { type: 'focus'; taskId?: string }
   | { type: 'revision'; examId: string; topics?: string }
+  | { type: 'flow' }
   | { type: 'close-day' }
 
 const tabs: Tab[] = ['today', 'uni', 'tasks', 'habits']

@@ -5,11 +5,13 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 ## The idea
 1. **Today says one thing.** The next thing to do is large. Everything else is quiet below it.
 2. **The sun crosses the sky.** Each finished item moves a small sun along its arc over the sea. There are no points or badges.
-3. **The day gets closed.** It closes only once every open task has an answer: done, tomorrow or deleted. Then three priorities are picked for tomorrow.
-4. **Strict about deciding, forgiving about missing.** One missed day never ends a run. Two in a row do. On a rough day, only the priorities count. An all-or-nothing app gets deleted after the first bad week.
+3. **The sea shows flow.** The water at the horizon is still after quiet days and rolls after consistent ones. It is the only measure of consistency across the app: five words, no numbers, nothing to collect.
+4. **The day gets closed.** It closes only once every open task has an answer: done, tomorrow or deleted. Then three priorities are picked for tomorrow.
+5. **Strict about deciding, forgiving about missing.** One missed day never ends a run. Two in a row do. On a rough day, only the priorities count. An all-or-nothing app gets deleted after the first bad week.
 
 ## Rules worth knowing
 - A day ends at 4 am, so finishing something at 1 am counts for the evening before.
+- Flow looks at the last days. Four finished things make a full day; habits and chores fill at most half of it, and 25 minutes of focus counts as one. A week of full days is deep flow. One quiet day costs a little, a second in a row costs more, and closing the day halves the cost. Today can only add.
 - At most three priorities a day.
 - Habits run on chosen weekdays. Chores come back a number of days after they were last done.
 - A class takes over the top of Today 20 minutes before it starts.
@@ -29,7 +31,7 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - The backdrop is a sky over the sea that follows the real time: morning, midday, evening, night. Closing the day brings the night. Settings can fix one sky.
 - Morning and midday use dark text on pale frosted panels. Evening and night use white text on deep ones. All values are in `src/styles/tokens.css`.
 - One typeface, Hanken Grotesk: thin for numbers, medium for text. Actions are pills, black or white.
-- The sun is the only warm accent. Motion confirms an action or shows time passing, nothing else.
+- The sun is the only warm accent. Motion confirms an action, shows time passing or shows flow, nothing else.
 - The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
 - Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
 - The add button sits outside the bar, so it never moves when the active tab changes width.
@@ -48,10 +50,12 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - [x] Works offline, backup and restore, phone and computer layouts
 - [x] Revision planner and weekly tasks
 - [x] Tasks typed in one line, and how full a day is
+- [x] Flow
 - [ ] On GitHub, published, and tested on the real iPhone
 
 ### Version 2 (next)
 - [ ] Sync between phone and computer, with a private login
+- [ ] A separate gym app with its own ranking (training and food). It gets its own repository.
 - [ ] Reminders (these need the same small server as sync), or calendar export
 
 ### Later, only if missed

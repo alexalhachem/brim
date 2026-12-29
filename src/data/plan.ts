@@ -48,20 +48,43 @@ export function habitRun(d: DB, r: Routine, today: string) {
   return run
 }
 
-/** Days closed in a row, with the same one-day forgiveness. */
-export function closedRun(d: DB, today: string) {
-  const closed = new Set(live(d.days).filter((x) => x.closed).map((x) => x.id))
-  if (!closed.size) return 0
-  const first = [...closed].sort()[0]
-  let run = closed.has(today) ? 1 : 0
-  let misses = 0
-  for (let day = addDays(today, -1); day >= first; day = addDays(day, -1)) {
-    if (closed.has(day)) {
-      run++
-      misses = 0
-    } else if (++misses === 2) break
+/** Four finished things make a full day. Habits and chores fill at most half of it, so it always takes some real work. */
+const FULL_DAY = 4
+const FOCUS_BLOCK = 25
+const RISE = 0.3
+/** Older days no longer make a difference. */
+const FLOW_DAYS = 60
+
+/**
+ * How consistent the last days were, from 0 to 1. A week of full days brings it close to 1.
+ * One quiet day costs a little, the next one in a row costs more, and closing the day halves the cost.
+ * Today can only add, because it is not over yet.
+ */
+export function flowOn(d: DB, today: string) {
+  const count = (dates: (string | undefined)[]) => {
+    const map = new Map<string, number>()
+    for (const date of dates) if (date) map.set(date, (map.get(date) ?? 0) + 1)
+    return map
   }
-  return run
+  const tasks = count(live(d.tasks).map((t) => t.doneOn))
+  const routines = count(live(d.logs).map((l) => l.date))
+  const closed = new Set(live(d.days).filter((x) => x.closed).map((x) => x.id))
+  const focus = new Map<string, number>()
+  for (const s of live(d.sessions)) focus.set(s.date, (focus.get(s.date) ?? 0) + s.minutes)
+
+  let level = 0
+  let full = 0
+  let quietBefore = false
+  for (let n = FLOW_DAYS; n >= 0; n--) {
+    const day = addDays(today, -n)
+    const things = (tasks.get(day) ?? 0) + Math.min(FULL_DAY / 2, routines.get(day) ?? 0) + Math.floor((focus.get(day) ?? 0) / FOCUS_BLOCK)
+    const share = Math.min(1, things / FULL_DAY)
+    const cost = (quietBefore ? 0.3 : 0.2) * (closed.has(day) ? 0.5 : 1)
+    level += RISE * share * (1 - level) - (n ? cost * (1 - share) * level : 0)
+    quietBefore = share < 0.5
+    if (n < 7 && share === 1) full++
+  }
+  return { level, full }
 }
 
 const taskIsOn = (t: Task, today: string) =>

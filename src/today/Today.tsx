@@ -2,7 +2,7 @@ import { Play, Settings, Timer } from 'lucide-react'
 import { useState } from 'react'
 import { putOff, toggleRoutine, toggleTask } from '../data/actions'
 import { addDays, duration, longDate, toMinutes } from '../data/dates'
-import { byUrgency, canWait, classesOn, closedRun, dayPlan, focusedOn } from '../data/plan'
+import { byUrgency, canWait, classesOn, dayPlan, focusedOn } from '../data/plan'
 import { db, live, put } from '../data/store'
 import type { DB, Routine } from '../data/types'
 import { choreMeta, habitMeta } from '../habits/Habits'
@@ -12,6 +12,7 @@ import { Check, DoneButton } from '../ui/parts'
 import { Swipe } from '../ui/Swipe'
 import { useGlide } from '../ui/useGlide'
 import { open, useNow, useToday } from '../ui/ui'
+import { Flow } from './Flow'
 import { start } from '../focus/timer'
 import { unlockSound } from '../ui/sound'
 
@@ -62,13 +63,15 @@ export function Today() {
       <div className="gauge">
         <Arc value={p.closed ? 1 : p.level} stops={p.closed ? 0 : total} label={`${p.done} of ${total} done today`} />
         {p.closed ? (
-          <div className="gauge-text"><p className="gauge-word">Day closed</p><p>{closedSummary(p.done, closedRun(d, today), focusedOn(d, today))}</p></div>
+          <div className="gauge-text"><p className="gauge-word">Day closed</p><p>{closedSummary(p.done, focusedOn(d, today))}</p></div>
         ) : total > 0 ? (
           <div className="gauge-text"><p className="gauge-number" key={p.done}>{p.done}<span>/{total}</span></p><p>{p.left ? 'done today' : 'all done today'}</p></div>
         ) : (
           <div className="gauge-text"><p className="gauge-word">{greeting(now)}</p></div>
         )}
       </div>
+
+      {!isNew && <Flow />}
 
       <div className="now-slot">
       <Swipe label="Tomorrow" off={p.closed || !nextTask} onSwipe={() => nextTask && putOff([nextTask], today)}>
@@ -204,7 +207,7 @@ function tomorrowLine(d: DB, today: string) {
 
 const greeting = (now: Date) => (now.getHours() < 5 ? 'Good night' : now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening')
 
-function closedSummary(done: number, run: number, focused: number) {
+function closedSummary(done: number, focused: number) {
   const things = done ? `${done} ${done === 1 ? 'thing' : 'things'} done.` : 'Rested.'
-  return [things, focused && `${duration(focused)} focused.`, run > 1 && `${run} days in a row.`].filter(Boolean).join(' ')
+  return [things, focused && `${duration(focused)} focused.`].filter(Boolean).join(' ')
 }

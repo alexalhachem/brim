@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
 import { addDays, dayOf, dueLabel, weekday } from './dates'
 import { spreadAgain, toggleTask, removeWithUndo } from './actions'
-import { canWait, choreDueIn, closedRun, currentCourse, dayLoad, dayPlan, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
+import { canWait, choreDueIn, currentCourse, dayLoad, dayPlan, flowOn, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
 import { skyAt } from '../sky/sky'
 import { db, defaultSettings, emptyDB, live, readDB } from './store'
 import { toasts } from '../ui/ui'
@@ -104,8 +104,45 @@ describe('runs', () => {
   it('ends after two in a row', () => expect(run(0, 1, 4, 5)).toBe(2))
   it('skips days a habit is not scheduled', () =>
     expect(habitRun(make({ logs: logs('h', 0, 7, 14) }), habit({ days: [0] }), TODAY)).toBe(3))
-  it('counts closed days the same way', () =>
-    expect(closedRun(make({ days: [1, 2, 4].map((n) => ({ ...base, id: addDays(TODAY, -n), closed: true })) }), TODAY)).toBe(3))
+})
+
+describe('flow', () => {
+  /** One entry per day, oldest first, ending today: how many tasks were finished. A dash is a closed day with nothing done. */
+  const after = (...days: (number | '-')[]) => {
+    const date = (i: number) => addDays(TODAY, i - days.length + 1)
+    return make({
+      tasks: days.flatMap((n, i) => Array.from({ length: n === '-' ? 0 : n }, (_, k) => task(`${i}-${k}`, { doneOn: date(i) }))),
+      days: days.flatMap((n, i) => (n === '-' ? [{ ...base, id: date(i), closed: true }] : [])),
+    })
+  }
+  const level = (...days: (number | '-')[]) => flowOn(after(...days), TODAY).level
+  const WEEK = [4, 4, 4, 4, 4, 4, 4]
+
+  it('starts at nothing and is deep after a week of full days', () => {
+    expect(level(0)).toBe(0)
+    expect(level(4)).toBeCloseTo(0.3)
+    expect(level(...WEEK)).toBeGreaterThan(0.9)
+    expect(flowOn(after(...WEEK), TODAY).full).toBe(7)
+  })
+  it('rises with everything finished, but thirty small tasks are still one full day', () => {
+    expect(level(4, 1)).toBeGreaterThan(level(4, 0))
+    expect(level(4, 2)).toBeGreaterThan(level(4, 1))
+    expect(level(30)).toBe(level(4))
+  })
+  it('never falls during a day', () => expect(level(...WEEK, 0)).toBe(level(...WEEK)))
+  it('takes one quiet day lightly and a second in a row seriously', () => {
+    const [full, one, two] = [level(...WEEK, 0), level(...WEEK, 0, 0), level(...WEEK, 0, 0, 0)]
+    expect(one).toBeGreaterThan(0.7)
+    expect(two / one).toBeLessThan(one / full)
+    expect(level(...WEEK, 0, 0, 0, 0, 0, 0, 0, 0, 0)).toBeLessThan(0.1)
+  })
+  it('costs half as much when the day was closed', () =>
+    expect(level(...WEEK, 0) - level(...WEEK, '-', 0)).toBeCloseTo((level(...WEEK, 0) - level(...WEEK, 0, 0)) / 2))
+  it('counts habits for up to half a day, and 25 minutes of focus as one thing', () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].flatMap((id) => logs(id, 0))
+    expect(flowOn(make({ logs: many }), TODAY).level).toBeCloseTo(0.15)
+    expect(flowOn(make({ logs: many, sessions: [{ ...base, id: 's', date: TODAY, minutes: 50 }] }), TODAY).level).toBeCloseTo(0.3)
+  })
 })
 
 describe('chores', () => {

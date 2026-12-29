@@ -11,6 +11,7 @@ import { AreasForm } from './tasks/AreasForm'
 import { TaskForm } from './tasks/TaskForm'
 import { Tasks } from './tasks/Tasks'
 import { CloseDay } from './today/CloseDay'
+import { FlowSheet } from './today/Flow'
 import { Today } from './today/Today'
 import { Sky } from './sky/Sky'
 import { skyAt } from './sky/sky'
@@ -48,6 +49,7 @@ function OpenSheet() {
     case 'settings': return <SettingsSheet />
     case 'focus': return <Focus taskId={s.taskId} />
     case 'revision': return <Revision key={s.examId} examId={s.examId} draft={s.topics} />
+    case 'flow': return <FlowSheet />
     case 'close-day': return <CloseDay />
     default: return null
   }
