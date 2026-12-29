@@ -10,6 +10,11 @@
   --r-field: 18px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /*
+   * Where content starts. Since iOS 26 an iPhone blurs installed web apps up to 40px below the clock, and a page cannot
+   * turn that off. The sky may be blurred, text and buttons may not. Without a clock this is 0.
+   */
+  --top: calc(var(--safe-top) + min(var(--safe-top) * 2, 40px));
   --gutter: 18px;
   --nav: 64px;
   --nav-gap: calc(max(var(--safe-bottom) - 8px, 0px) + 12px);

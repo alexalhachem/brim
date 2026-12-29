@@ -45,6 +45,7 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - The add button sits outside the bar, so it never moves when the active tab changes width.
 - Numbers are set with minus and plus buttons, so the keyboard stays closed. Forms show the essentials first.
 - An iPhone always draws its clock in white, so the sky deepens towards the top, and the page dissolves into it while scrolling.
+- Since iOS 26 an iPhone also blurs installed web apps up to 40px below the clock, and a page cannot turn that off. Content starts below that line (`--top` in `tokens.css`); only the sky lies under it.
 - Only the floating bar uses blur. Blurring every panel would make scrolling stutter.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
@@ -60,7 +61,8 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - [x] Tasks typed in one line, and how full a day is
 - [x] Flow
 - [x] On GitHub and published: https://alexalhachem.github.io/brim/
-- [ ] Tested on the real iPhone: clock over the sky, pulling tasks, focus sound, offline
+- [x] Runs on the real iPhone (iPhone 13, iOS 27)
+- [ ] Still to confirm there: clock on light skies, focus sound
 
 ### Version 2 (next)
 - [ ] Sync between phone and computer, with a private login
