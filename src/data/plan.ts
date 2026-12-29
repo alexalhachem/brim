@@ -5,6 +5,8 @@ import type { ClassSlot, DB, Routine, Task } from './types'
 
 export const MAX_PRIORITIES = 3
 const COMING_UP_DAYS = 3
+/** An exam without any revision planned shows up this early, while there is still time to spread it. */
+const UNPLANNED_EXAM_DAYS = 14
 const EVENING = 22 * 60
 
 const isDone = (d: DB, routineId: string, date: string) =>
@@ -110,7 +112,7 @@ export function dayPlan(d: DB, today: string, now: Date) {
   const free = Math.max(0, EVENING - minute - inClass)
 
   const comingUp = live(d.tasks)
-    .filter((t) => !t.doneOn && !all.includes(t) && t.due && daysBetween(today, t.due) <= COMING_UP_DAYS)
+    .filter((t) => !t.doneOn && !all.includes(t) && t.due && daysBetween(today, t.due) <= (t.kind === 'exam' && !sessionsOf(d, t.id).length ? UNPLANNED_EXAM_DAYS : COMING_UP_DAYS))
     .sort(byUrgency(today))
 
   const slot = classes.find((c) => toMinutes(c.end) > minute && toMinutes(c.start) - minute <= 20)
@@ -142,4 +144,72 @@ export function nextClass(d: DB, courseId: string, today: string, minute: number
     const slot = classesOn(d, date).find((c) => c.courseId === courseId && (n > 0 || toMinutes(c.start) > minute))
     if (slot) return { slot, date }
   }
+}
+
+/** What a day already holds. `from` skips classes that are over, `except` leaves out the task being edited. */
+export function dayLoad(d: DB, date: string, from = 0, except?: string) {
+  const tasks = live(d.tasks).filter((t) => !t.doneOn && t.id !== except && (t.star ?? t.plan ?? t.due) === date)
+  return {
+    tasks: tasks.length,
+    planned: tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0),
+    inClass: classesOn(d, date).reduce((sum, c) => sum + Math.max(0, toMinutes(c.end) - Math.max(from, toMinutes(c.start))), 0),
+  }
+}
+
+/** The copy a weekly task leaves behind: a week later, and "Problem set 4" becomes "Problem set 5". */
+export function nextWeekly(t: Task, today: string): Task {
+  const anchor = t.due ?? t.plan ?? today
+  const weeks = Math.max(1, Math.floor(daysBetween(anchor, today) / 7) + 1)
+  const later = (date?: string) => date && addDays(date, weeks * 7)
+  const next = later(anchor)!
+  return {
+    ...t,
+    id: `${t.id.split('~')[0]}~${next}`,
+    title: t.kind === 'homework' ? t.title.replace(/\d+$/, (n) => String(Number(n) + 1)) : t.title,
+    due: later(t.due),
+    plan: t.due && !t.plan ? undefined : next === later(t.due) ? later(t.plan) : next,
+    star: undefined, doneOn: undefined, deletedAt: null,
+  }
+}
+
+/** The revision sessions of an exam, in the order they are planned. */
+export const sessionsOf = (d: DB, examId: string) =>
+  live(d.tasks).filter((t) => t.examId === examId).sort((a, b) => (a.plan ?? '').localeCompare(b.plan ?? ''))
+
+/** True for a session planned after `date`. Lists leave it with its exam, so they show only what needs attention. */
+export function waitsWithExam(d: DB, t: Task, date: string) {
+  if (!t.examId || t.doneOn || !t.plan || t.plan <= date) return false
+  return d.tasks.some((x) => x.id === t.examId && x.kind === 'exam' && !x.doneOn && !x.deletedAt)
+}
+
+export const LAST_SESSION = 'Go over everything'
+
+/**
+ * Spreads sessions over the days before an exam, in order, on the lighter days.
+ * Starts tomorrow, or today when the exam is tomorrow. A final session is kept for the day before the exam.
+ */
+export function spreadDays(d: DB, count: number, today: string, exam: string, keepLast = false) {
+  const days: string[] = []
+  for (let day = addDays(today, 1); day < exam; day = addDays(day, 1)) days.push(day)
+  if (!days.length) days.push(today)
+  const load = (day: string) => {
+    const { inClass, planned, tasks } = dayLoad(d, day)
+    return inClass + (planned || tasks * 30)
+  }
+  const last = keepLast && days.length > 1 ? days.pop() : undefined
+  const n = last ? count - 1 : count
+  const dates = Array.from({ length: n }, (_, i) => {
+    const from = Math.floor((i * days.length) / n)
+    const share = days.slice(from, Math.max(from + 1, Math.floor(((i + 1) * days.length) / n)))
+    return share.reduce((best, day) => (load(day) < load(best) ? day : best))
+  })
+  return last ? [...dates, last] : dates
+}
+
+/** One session per topic, and a last one over everything if there is room for it. */
+export function planRevision(d: DB, exam: Task, topics: string[], today: string) {
+  if (!topics.length || !exam.due) return []
+  const review = topics.length > 1 && daysBetween(today, exam.due) > 2 && !sessionsOf(d, exam.id).length
+  const titles = review ? [...topics, LAST_SESSION] : topics
+  return spreadDays(d, titles.length, today, exam.due, review).map((date, i) => ({ date, title: titles[i] }))
 }

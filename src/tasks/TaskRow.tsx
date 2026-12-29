@@ -1,22 +1,33 @@
 import { Star } from 'lucide-react'
 import { toggleStar, toggleTask } from '../data/actions'
-import { dueLabel, duration } from '../data/dates'
-import { focusedMinutes } from '../data/plan'
+import { addDays, dueLabel, duration, relativeDay } from '../data/dates'
+import { focusedMinutes, sessionsOf } from '../data/plan'
 import { db } from '../data/store'
 import type { DB, Task } from '../data/types'
 import { Check } from '../ui/parts'
 import { open } from '../ui/ui'
 
-const KIND = { task: '', homework: '', exam: 'Exam', revision: 'Revision' }
+/** "2 of 6 sessions done", or nothing when no revision is planned. */
+export function revisionProgress(d: DB, exam: Task) {
+  const all = sessionsOf(d, exam.id)
+  return all.length ? `${all.filter((t) => t.doneOn).length} of ${all.length} ${all.length === 1 ? 'session' : 'sessions'} done` : undefined
+}
 
 export function taskMeta(d: DB, t: Task, today: string, showArea = true) {
   const course = d.courses.find((c) => c.id === t.courseId && !c.deletedAt)?.name
   const area = d.areas.find((a) => a.id === t.areaId && !a.deletedAt)?.name
   const spent = focusedMinutes(d, t.id)
+  const isExam = t.kind === 'exam'
+  // Without a deadline to show, say which day it is waiting for.
+  const waiting = !t.doneOn && t.plan && t.plan > today && t.plan !== t.due
   return [
     course ?? (showArea ? area : undefined),
-    KIND[t.kind],
-    t.due && !t.doneOn && dueLabel(t.due, today),
+    t.kind === 'revision' && !waiting && 'revision',
+    isExam && (t.doneOn || !t.due) && 'exam',
+    t.due && !t.doneOn && (isExam ? dueLabel(t.due, today).replace(/^due/, 'exam') : dueLabel(t.due, today)),
+    isExam && !t.doneOn && t.due && t.due > addDays(today, 1) && (revisionProgress(d, t) ?? 'no revision yet'),
+    waiting && `planned ${relativeDay(t.plan!, today)}`,
+    t.weekly && !t.doneOn && 'weekly',
     spent ? `${duration(spent)} focused` : t.minutes && !t.doneOn && duration(t.minutes),
   ].filter(Boolean).join(', ')
 }

@@ -17,6 +17,7 @@ import { skyAt } from './sky/sky'
 import { Toast } from './ui/parts'
 import { go, open, sheet, tab, useNow, useToday, type Tab } from './ui/ui'
 import { ClassForm, CourseForm } from './uni/forms'
+import { Revision } from './uni/Revision'
 import { Uni } from './uni/Uni'
 
 const TABS: { id: Tab; label: string; icon: typeof Sun }[] = [
@@ -44,6 +45,7 @@ function OpenSheet() {
     case 'areas': return <AreasForm />
     case 'settings': return <SettingsSheet />
     case 'focus': return <Focus taskId={s.taskId} />
+    case 'revision': return <Revision key={s.examId} examId={s.examId} />
     case 'close-day': return <CloseDay />
     default: return null
   }
@@ -85,11 +87,14 @@ export function App() {
       <div className="dock">
         <TimerBar />
         <nav aria-label="Main">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id} className={`tab tab-${id}`} aria-label={label} aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
-              <Icon size={21} strokeWidth={1.7} /><span>{label}</span>
-            </button>
-          ))}
+          <div className="tabs">
+            {TABS.map(({ id, label, icon: Icon }) => (
+              <button type="button" key={id} className={`tab tab-${id}`} aria-label={label} aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
+                <Icon size={21} strokeWidth={1.7} /><span>{label}</span>
+              </button>
+            ))}
+          </div>
+          {/* Outside the bar, so it stays in one place while the active tab changes width. */}
           <button type="button" className="add" aria-label="Add" onClick={() => add(current, today, closed)}><Plus size={22} strokeWidth={1.8} /></button>
         </nav>
       </div>

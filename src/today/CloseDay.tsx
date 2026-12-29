@@ -1,7 +1,8 @@
 import { moveToTomorrow, removeWithUndo, toggleRoutine, toggleStar, toggleTask } from '../data/actions'
 import { addDays } from '../data/dates'
-import { byUrgency, dayPlan, MAX_PRIORITIES } from '../data/plan'
+import { byUrgency, dayPlan, MAX_PRIORITIES, waitsWithExam } from '../data/plan'
 import { db, live, put } from '../data/store'
+import { LoadHint } from '../tasks/LoadHint'
 import { taskMeta } from '../tasks/TaskRow'
 import { Check, SheetFrame } from '../ui/parts'
 import { tick } from '../ui/sound'
@@ -16,7 +17,7 @@ export function CloseDay() {
   // A minimum day hides the rest, but closing still asks about it.
   const full = { ...d, days: d.days.filter((x) => x.id !== today) }
   const p = dayPlan(full, today, now)
-  const candidates = live(d.tasks).filter((t) => !t.doneOn && !p.tasks.includes(t)).sort(byUrgency(tomorrow)).slice(0, 12)
+  const candidates = live(d.tasks).filter((t) => !t.doneOn && !p.tasks.includes(t) && !waitsWithExam(d, t, tomorrow)).sort(byUrgency(tomorrow)).slice(0, 12)
   const picked = candidates.filter((t) => t.star === tomorrow).length
 
   const finish = () => {
@@ -62,6 +63,7 @@ export function CloseDay() {
         <section>
           <h3>Tomorrow's priorities</h3>
           <p className="hint">{picked ? `${picked} of ${MAX_PRIORITIES} picked.` : `Pick up to ${MAX_PRIORITIES}. They come first tomorrow.`}</p>
+          <LoadHint date={tomorrow} />
           <ul className="rows">
             {candidates.map((t) => (
               <li key={t.id} className="row">

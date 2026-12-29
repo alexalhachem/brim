@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { byUrgency } from '../data/plan'
+import { byUrgency, waitsWithExam } from '../data/plan'
 import { db, live } from '../data/store'
 import { Empty } from '../ui/parts'
 import { useGlide } from '../ui/useGlide'
@@ -14,7 +14,7 @@ export function Tasks() {
   const areas = live(d.areas)
   const area = areas.find((a) => a.id === areaId)
   const tasks = live(d.tasks).filter((t) => !area || t.areaId === area.id)
-  const openTasks = tasks.filter((t) => !t.doneOn).sort(byUrgency(today))
+  const openTasks = tasks.filter((t) => !t.doneOn && !waitsWithExam(d, t, today)).sort(byUrgency(today))
   const dated = openTasks.filter((t) => t.due || (t.plan && t.plan >= today) || t.star === today)
   const someday = openTasks.filter((t) => !dated.includes(t))
   const done = tasks.filter((t) => t.doneOn).sort((a, b) => b.doneOn!.localeCompare(a.doneOn!)).slice(0, 20)

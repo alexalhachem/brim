@@ -22,7 +22,7 @@ const sample: DB = {
     { id: 'c4', courseId: 'la', day: wd(3), start: '13:00', end: '14:30', room: 'B204' },
   ].map((c) => ({ ...c, updatedAt })),
   tasks: [
-    task('t1', 'Problem set 4', { courseId: 'la', due: today, star: today, firstStep: 'open the notes on eigenvalues' }),
+    task('t1', 'Problem set 4', { courseId: 'la', due: today, star: today, firstStep: 'open the notes on eigenvalues', weekly: true }),
     task('t2', 'Email the internship office', { areaId: 'work', kind: 'task', due: day(-1) }),
     task('t3', 'Read chapter 6', { courseId: 'mi', due: day(2), minutes: 45 }),
     task('t4', 'Midterm', { courseId: 'mi', kind: 'exam', due: day(11) }),

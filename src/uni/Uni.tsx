@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { addDays, DAY_NAMES, daysBetween, duration, relativeDay, toMinutes, weekday } from '../data/dates'
-import { byUrgency, nextClass } from '../data/plan'
+import { byUrgency, nextClass, waitsWithExam } from '../data/plan'
 import { db, live } from '../data/store'
-import { TaskRow } from '../tasks/TaskRow'
+import { revisionProgress, TaskRow } from '../tasks/TaskRow'
 import { Choice, Empty } from '../ui/parts'
 import { useGlide } from '../ui/useGlide'
 import { open, useNow, useToday } from '../ui/ui'
@@ -20,7 +20,7 @@ export function Uni() {
   const classes = live(d.classes)
   const work = live(d.tasks).filter((t) => t.areaId === 'uni' && !t.doneOn).sort(byUrgency(today))
   const exams = work.filter((t) => t.kind === 'exam')
-  const rest = work.filter((t) => t.kind !== 'exam')
+  const rest = work.filter((t) => t.kind !== 'exam' && !waitsWithExam(d, t, today))
   const courseName = (id: string) => courses.find((c) => c.id === id)?.name ?? 'Deleted course'
   const addWork = () => open({ type: 'task', preset: { areaId: 'uni', kind: 'homework' } })
 
@@ -39,11 +39,16 @@ export function Uni() {
                 const n = t.due ? daysBetween(today, t.due) : undefined
                 return (
                   <li key={t.id}>
-                    <button type="button" className="tile" onClick={() => open({ type: 'task', id: t.id })}>
-                      <span className="tile-big">{n === undefined ? 'No date' : n < 0 ? 'Past' : n === 0 ? 'Today' : <>{n}<small>{n === 1 ? 'day' : 'days'}</small></>}</span>
-                      <span className="row-title">{t.title}</span>
-                      <span className="row-meta">{courses.find((c) => c.id === t.courseId)?.name ?? 'Exam'}</span>
-                    </button>
+                    <div className="tile">
+                      <button type="button" className="tile-main" onClick={() => open({ type: 'task', id: t.id })}>
+                        <span className="tile-big">{n === undefined ? 'No date' : n < 0 ? 'Past' : n === 0 ? 'Today' : <>{n}<small>{n === 1 ? 'day' : 'days'}</small></>}</span>
+                        <span className="row-title">{t.title}</span>
+                        <span className="row-meta">{courses.find((c) => c.id === t.courseId)?.name ?? 'Exam'}</span>
+                      </button>
+                      {!!n && n > 0 && (
+                        <button type="button" className="button button-quiet button-small" onClick={() => open({ type: 'revision', examId: t.id })}>{revisionProgress(d, t) ?? 'Plan revision'}</button>
+                      )}
+                    </div>
                   </li>
                 )
               })}

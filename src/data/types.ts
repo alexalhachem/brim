@@ -26,6 +26,10 @@ export type Task = Rec & {
   star?: string
   minutes?: number
   firstStep?: string
+  /** Finishing it adds the same task a week later. */
+  weekly?: boolean
+  /** The exam a revision session belongs to. */
+  examId?: string
   doneOn?: string
 }
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
 import { addDays, dayOf, dueLabel, weekday } from './dates'
-import { choreDueIn, closedRun, dayPlan, habitRun, nextClass } from './plan'
+import { spreadAgain, toggleTask, removeWithUndo } from './actions'
+import { choreDueIn, closedRun, dayLoad, dayPlan, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
 import { skyAt } from '../sky/sky'
-import { defaultSettings, emptyDB, readDB } from './store'
+import { db, defaultSettings, emptyDB, live, readDB } from './store'
+import { toasts } from '../ui/ui'
 import type { DB, Routine, Task } from './types'
 
 const TODAY = '2026-12-28' // a Monday
@@ -134,4 +136,82 @@ describe('backups', () => {
   it('refuses anything else', () => {
     for (const bad of [null, '', 'nope', '{}', '{"version":1}', '{"version":1,"tasks":[null]}']) expect(readDB(bad)).toBeNull()
   })
+})
+
+describe('planning revision', () => {
+  const exam = task('exam', { kind: 'exam', due: addDays(TODAY, 11) })
+  const days = (...n: number[]) => n.map((x) => addDays(TODAY, x))
+  it('spreads topics in order, before the exam, with a last session the day before', () => {
+    const plan = planRevision(make({ tasks: [exam] }), exam, ['a', 'b', 'c'], TODAY)
+    expect(plan.map((p) => p.title)).toEqual(['a', 'b', 'c', LAST_SESSION])
+    expect(plan.map((p) => p.date)).toEqual(days(1, 4, 7, 10))
+  })
+  it('keeps later sessions with their exam, and brings up an exam nobody planned for', () => {
+    const later = task('later', { examId: 'exam', plan: addDays(TODAY, 2) })
+    expect(dayPlan(make({ tasks: [exam] }), TODAY, at(10)).comingUp.map((t) => t.id)).toEqual(['exam'])
+    const d = make({ tasks: [exam, later] })
+    expect(dayPlan(d, TODAY, at(10)).comingUp).toEqual([])
+    expect(waitsWithExam(d, later, TODAY)).toBe(true)
+    expect(waitsWithExam(d, later, addDays(TODAY, 2))).toBe(false)
+    // Without its exam, a session must not disappear from the lists.
+    expect(waitsWithExam(make({ tasks: [later] }), later, TODAY)).toBe(false)
+  })
+  it('prefers lighter days', () => {
+    const d = make({ tasks: [task('busy', { plan: addDays(TODAY, 1), minutes: 120 })] })
+    expect(spreadDays(d, 2, TODAY, addDays(TODAY, 5))).toEqual(days(2, 3))
+  })
+  it('shares days when there are more topics than days, and uses today when the exam is tomorrow', () => {
+    expect(spreadDays(make({}), 4, TODAY, addDays(TODAY, 3))).toEqual(days(1, 1, 2, 2))
+    expect(spreadDays(make({}), 2, TODAY, addDays(TODAY, 1))).toEqual(days(0, 0))
+  })
+  it('gives missed sessions new days, clears them with the exam, and can bring them back', () => {
+    const s = (id: string, ago: number, t: Partial<Task> = {}) => task(id, { kind: 'revision', examId: 'exam', plan: addDays(TODAY, -ago), ...t })
+    db.set(make({ tasks: [exam, s('x', 3, { doneOn: addDays(TODAY, -3) }), s('y', 2), s('z', 1)] }))
+    spreadAgain(exam, TODAY)
+    expect(sessionsOf(db.get(), 'exam').map((t) => t.plan)).toEqual(days(-3, 1, 6))
+    toggleTask(exam, TODAY)
+    expect(sessionsOf(db.get(), 'exam').map((t) => t.id)).toEqual(['x'])
+    toasts.get()!.action!.run()
+    expect(sessionsOf(db.get(), 'exam')).toHaveLength(3)
+    removeWithUndo('tasks', 'exam', 'exam')
+    expect(live(db.get().tasks).map((t) => t.id)).toEqual(['x'])
+    toasts.get()!.action!.run()
+    expect(live(db.get().tasks)).toHaveLength(4)
+  })
+})
+
+describe('weekly tasks', () => {
+  it('comes back a week later with the next number', () => {
+    const next = nextWeekly(task('p', { title: 'Problem set 9', kind: 'homework', due: TODAY, star: TODAY, weekly: true }), TODAY)
+    expect(next).toMatchObject({ title: 'Problem set 10', due: addDays(TODAY, 7), star: undefined, doneOn: undefined })
+    expect(next.plan).toBeUndefined()
+  })
+  it('skips weeks that have already passed', () => {
+    expect(nextWeekly(task('p', { due: addDays(TODAY, -15) }), TODAY).due).toBe(addDays(TODAY, 6))
+    expect(nextWeekly(task('p', { plan: TODAY }), TODAY).plan).toBe(addDays(TODAY, 7))
+    expect(nextWeekly(task('p'), TODAY).plan).toBe(addDays(TODAY, 7))
+  })
+  it('makes one copy when ticked, and takes it back when unticked', () => {
+    db.set(make({ tasks: [task('p', { due: TODAY, weekly: true })] }))
+    const p = () => db.get().tasks.find((t) => t.id === 'p')!
+    const count = () => live(db.get().tasks).length
+    toggleTask(p(), TODAY)
+    expect(count()).toBe(2)
+    toggleTask(p(), TODAY)
+    expect(count()).toBe(1)
+    toggleTask(p(), TODAY)
+    expect(count()).toBe(2)
+    // The copy makes its own copy, two weeks after the first.
+    toggleTask(live(db.get().tasks).find((t) => t.id !== 'p')!, addDays(TODAY, 7))
+    expect(live(db.get().tasks).map((t) => t.due)).toEqual([TODAY, addDays(TODAY, 7), addDays(TODAY, 14)])
+  })
+})
+
+it('adds up what a day already holds', () => {
+  const d = make({
+    classes: [{ ...base, id: 'c', courseId: 'x', day: 0, start: '09:00', end: '10:30' }],
+    tasks: [task('a', { plan: TODAY, minutes: 30 }), task('b', { due: TODAY }), task('moved', { due: TODAY, plan: addDays(TODAY, 1) }), task('done', { due: TODAY, doneOn: TODAY })],
+  })
+  expect(dayLoad(d, TODAY)).toEqual({ tasks: 2, planned: 30, inClass: 90 })
+  expect(dayLoad(d, TODAY, 10 * 60, 'a')).toEqual({ tasks: 1, planned: 0, inClass: 30 })
 })

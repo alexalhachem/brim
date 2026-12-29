@@ -13,6 +13,7 @@ export type Sheet =
   | { type: 'areas' }
   | { type: 'settings' }
   | { type: 'focus'; taskId?: string }
+  | { type: 'revision'; examId: string }
   | { type: 'close-day' }
 
 const tabs: Tab[] = ['today', 'uni', 'tasks', 'habits']
@@ -31,7 +32,11 @@ export const go = (t: Tab) => {
 }
 
 export const sheet = createStore<Sheet | null>(null)
-export const open = (s: Sheet) => sheet.set(s)
+export function open(s: Sheet) {
+  // A plain message is about the screen before. One with an action can still be needed.
+  if (!toasts.get()?.action) toasts.set(null)
+  sheet.set(s)
+}
 
 /** Slides the open sheet away, then removes it. It ignores taps meanwhile, so nothing is saved twice. */
 export function close() {

@@ -14,6 +14,11 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - Habits run on chosen weekdays. Chores come back a number of days after they were last done.
 - A class takes over the top of Today 20 minutes before it starts.
 - Today lists only the classes still to come. The timetable keeps the whole week and shows the free time between classes.
+- Dates, lengths and repeats typed at the end of a title are understood ("Essay Friday 45 min"). For coursework a day means the deadline, for anything else the day to do it. The form always shows what it understood and can keep the text as written.
+- Picking a day shows what that day already holds.
+- Revision for an exam is one session per topic, in order, on the lighter days before it, and a last session over everything the day before. Missed sessions can be given new days in one tap. Sessions planned for later stay with their exam and out of the lists.
+- An exam within 14 days without revision shows under "Coming up".
+- Finishing a weekly task adds the next one a week later. Homework that ends in a number counts up.
 - Today warns when time estimates do not fit between now and 22:00, minus classes.
 
 ## Design
@@ -23,6 +28,7 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - The sun is the only warm accent. Motion confirms an action or shows time passing, nothing else.
 - The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
 - Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
+- The add button sits outside the bar, so it never moves when the active tab changes width.
 - Numbers are set with minus and plus buttons, so the keyboard stays closed. Forms show the essentials first.
 - Only the floating bar and the area behind the clock use blur. Blurring every panel would make scrolling stutter.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
@@ -35,13 +41,13 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - [x] Habits and chores
 - [x] Focus: pomodoro, timer, count up
 - [x] Works offline, backup and restore, phone and computer layouts
+- [x] Revision planner and weekly tasks
+- [x] Tasks typed in one line, and how full a day is
 - [ ] On GitHub, published, and tested on the real iPhone
 
 ### Version 2 (next)
-- [ ] Revision planner: enter an exam and its topics, get sessions spread over the days before it
 - [ ] Sync between phone and computer, with a private login
 - [ ] Reminders (these need the same small server as sync), or calendar export
-- [ ] Repeating tasks
 
 ### Later, only if missed
 Grades, notes, statistics, a separate Work tab.
