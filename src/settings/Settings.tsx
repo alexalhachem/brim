@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { toDateString } from '../data/dates'
 import { db, readDB, saveSettings } from '../data/store'
-import { SheetFrame } from '../ui/parts'
+import { Field, SheetFrame } from '../ui/parts'
 import { close, toast } from '../ui/ui'
 
 async function exportBackup() {
@@ -30,6 +30,15 @@ export function SettingsSheet() {
   }
   return (
     <SheetFrame title="Settings">
+      <Field label="Sky">
+        <select value={settings.sky} onChange={(e) => saveSettings({ sky: e.target.value as typeof settings.sky })}>
+          <option value="auto">Follow the time of day</option>
+          <option value="dawn">Morning</option>
+          <option value="day">Midday</option>
+          <option value="dusk">Evening</option>
+          <option value="night">Night</option>
+        </select>
+      </Field>
       <label className="switch"><span>Sound when you finish something</span>
         <input type="checkbox" role="switch" checked={settings.sound} onChange={(e) => saveSettings({ sound: e.target.checked })} />
       </label>

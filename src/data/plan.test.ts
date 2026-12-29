@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
 import { addDays, dayOf, dueLabel, weekday } from './dates'
 import { choreDueIn, closedRun, dayPlan, habitRun } from './plan'
+import { skyAt } from '../sky/sky'
 import { defaultSettings, emptyDB, readDB } from './store'
 import type { DB, Routine, Task } from './types'
 
@@ -110,6 +111,11 @@ describe('pomodoro', () => {
     expect(nextPhase({ phase: 'focus', round: 4 }, defaultSettings)).toMatchObject({ phase: 'long', minutes: 15 })
     expect(nextPhase({ phase: 'long', round: 4 }, defaultSettings)).toMatchObject({ phase: 'focus', round: 1 })
   })
+})
+
+describe('sky', () => {
+  it('follows the clock', () =>
+    expect([4, 5, 10, 17, 21].map((h) => skyAt(at(h)))).toEqual(['night', 'dawn', 'day', 'dusk', 'night']))
 })
 
 describe('backups', () => {

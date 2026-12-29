@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DAY_NAMES, weekday } from '../data/dates'
+import { addDays, DAY_NAMES, daysBetween, weekday } from '../data/dates'
 import { byUrgency } from '../data/plan'
 import { db, live } from '../data/store'
 import { TaskRow } from '../tasks/TaskRow'
@@ -12,6 +12,7 @@ export function Uni() {
   const d = db.use()
   const today = useToday()
   const [view, setView] = useState<View>('due')
+  const [day, setDay] = useState(() => weekday(today))
   const courses = live(d.courses)
   const classes = live(d.classes)
   const work = live(d.tasks).filter((t) => t.areaId === 'uni' && !t.doneOn).sort(byUrgency(today))
@@ -29,7 +30,22 @@ export function Uni() {
       {view === 'due' && (
         <>
           {!work.length && <Empty action="Add homework" onAction={addWork}>No homework, exams or revision waiting.</Empty>}
-          {!!exams.length && <section><h2>Exams</h2><ul className="rows">{exams.map((t) => <TaskRow key={t.id} task={t} today={today} showArea={false} />)}</ul></section>}
+          {!!exams.length && <section><h2>Exams</h2>
+            <ul className="tiles">
+              {exams.map((t) => {
+                const n = t.due ? daysBetween(today, t.due) : undefined
+                return (
+                  <li key={t.id}>
+                    <button type="button" className="tile" onClick={() => open({ type: 'task', id: t.id })}>
+                      <span className="tile-big">{n === undefined ? 'No date' : n < 0 ? 'Past' : n === 0 ? 'Today' : <>{n}<small>{n === 1 ? 'day' : 'days'}</small></>}</span>
+                      <span className="row-title">{t.title}</span>
+                      <span className="row-meta">{courses.find((c) => c.id === t.courseId)?.name ?? 'Exam'}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>}
           {!!rest.length && <section><h2>Homework and revision</h2><ul className="rows">{rest.map((t) => <TaskRow key={t.id} task={t} today={today} showArea={false} />)}</ul></section>}
         </>
       )}
@@ -43,16 +59,24 @@ export function Uni() {
           )}
           {!!classes.length && (
             <div className="week">
-              {DAY_NAMES.map((name, day) => {
-                const slots = classes.filter((c) => c.day === day).sort((a, b) => a.start.localeCompare(b.start))
-                if (!slots.length) return null
+              <div className="week-strip" role="group" aria-label="Day">
+                {DAY_NAMES.map((name, i) => (
+                  <button type="button" key={name} aria-label={name} aria-pressed={i === day} onClick={() => setDay(i)}>
+                    {name[0]}<b>{Number(addDays(today, i - weekday(today)).slice(8))}</b>
+                    <i className={classes.some((c) => c.day === i) ? 'busy' : ''} />
+                  </button>
+                ))}
+              </div>
+              {DAY_NAMES.map((name, i) => {
+                const slots = classes.filter((c) => c.day === i).sort((a, b) => a.start.localeCompare(b.start))
                 return (
-                  <section key={name} className={weekday(today) === day ? 'week-today' : undefined}>
-                    <h2>{name}</h2>
+                  <section key={name} className={i === day ? 'week-day chosen' : slots.length ? 'week-day' : 'week-day free'}>
+                    <h2>{name}{weekday(today) === i && <span>, today</span>}</h2>
+                    {!slots.length && <p className="on-sky">No classes.</p>}
                     <ul className="slots">
                       {slots.map((c) => (
                         <li key={c.id}>
-                          <button type="button" className="slot" onClick={() => open({ type: 'class', id: c.id })}>
+                          <button type="button" className="slot panel" onClick={() => open({ type: 'class', id: c.id })}>
                             <span className="slot-time">{c.start}<span>{c.end}</span></span>
                             <span className="row-title">{courseName(c.courseId)}{c.room && <span className="row-meta">{c.room}</span>}</span>
                           </button>
@@ -64,7 +88,7 @@ export function Uni() {
               })}
             </div>
           )}
-          {!!classes.length && <button type="button" className="button button-quiet" onClick={() => open({ type: 'class' })}>Add a class</button>}
+          {!!classes.length && <button type="button" className="button button-quiet" onClick={() => open({ type: 'class', day })}>Add a class</button>}
         </>
       )}
 

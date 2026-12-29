@@ -1,3 +1,5 @@
+import type { Sky } from '../sky/sky'
+
 /** Every record carries an id, updatedAt and a soft-delete flag, so syncing can be added later without a rebuild. */
 export type Rec = { id: string; updatedAt: string; deletedAt?: string | null }
 
@@ -37,7 +39,7 @@ export type Day = Rec & { closed?: boolean; minimum?: boolean }
 
 export type Session = Rec & { taskId?: string; date: string; minutes: number }
 
-export type Settings = { focus: number; short: number; long: number; rounds: number; sound: boolean }
+export type Settings = { focus: number; short: number; long: number; rounds: number; sound: boolean; sky: 'auto' | Sky }
 
 export type DB = {
   version: 1

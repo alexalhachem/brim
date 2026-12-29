@@ -4,6 +4,7 @@ import { byUrgency, dayPlan, MAX_PRIORITIES } from '../data/plan'
 import { db, live, put } from '../data/store'
 import { taskMeta } from '../tasks/TaskRow'
 import { Check, SheetFrame } from '../ui/parts'
+import { tick } from '../ui/sound'
 import { close, useNow, useToday } from '../ui/ui'
 
 /** The day closes only once every open task has an answer. That is the discipline: decide, never ignore. */
@@ -35,7 +36,7 @@ export function CloseDay() {
                 <span className="row-title">{t.title}</span>
                 <span className="row-meta">{taskMeta(d, t, today)}</span>
                 <div>
-                  <button type="button" onClick={() => toggleTask(t, today)}>Done</button>
+                  <button type="button" onClick={() => { tick(); toggleTask(t, today) }}>Done</button>
                   <button type="button" onClick={() => moveToTomorrow(t, today)}>Tomorrow</button>
                   <button type="button" onClick={() => removeWithUndo('tasks', t.id, `"${t.title}"`)}>Delete</button>
                 </div>

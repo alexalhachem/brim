@@ -10,17 +10,17 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'] },
       manifest: {
         name: 'Brim',
         short_name: 'Brim',
-        description: 'Fill the day, then close it.',
+        description: 'Finish the day, then close it.',
         display: 'standalone',
         orientation: 'any',
         start_url: './',
         scope: './',
-        background_color: '#130a0c',
-        theme_color: '#130a0c',
+        background_color: '#6a9ab4',
+        theme_color: '#6a9ab4',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

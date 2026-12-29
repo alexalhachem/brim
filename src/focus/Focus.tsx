@@ -4,9 +4,8 @@ import { toggleTask } from '../data/actions'
 import { duration } from '../data/dates'
 import { byUrgency, dayPlan } from '../data/plan'
 import { db, live, saveSettings } from '../data/store'
-import { Level } from '../ui/Level'
 import { Choice, Field, SheetFrame } from '../ui/parts'
-import { chime, unlockSound } from '../ui/sound'
+import { chime, tick, unlockSound } from '../ui/sound'
 import { close, useNow, useToday } from '../ui/ui'
 import { advance, elapsed, finishIfOver, nextPhase, pause, resume, start, stop, timer, type Mode, type Timer } from './timer'
 
@@ -93,6 +92,19 @@ function Setup({ taskId }: { taskId?: string }) {
   )
 }
 
+/** One mark per sixtieth of the session. They light up as time passes. */
+function Dial({ value }: { value: number }) {
+  const angle = value * 360
+  return (
+    <svg viewBox="-100 -100 200 200" aria-hidden="true">
+      {Array.from({ length: 60 }, (_, i) => (
+        <line key={i} className={i * 6 < angle ? 'on' : ''} y1="-95" y2={i % 5 ? -88 : -84} transform={`rotate(${i * 6})`} />
+      ))}
+      <circle className="arc-sun" cy="-76" r="4" transform={`rotate(${angle})`} />
+    </svg>
+  )
+}
+
 function Running({ t }: { t: Timer }) {
   const d = db.use()
   const now = useNow(250).getTime()
@@ -107,13 +119,16 @@ function Running({ t }: { t: Timer }) {
 
   return (
     <dialog ref={ref} className="focus" aria-label="Focus session" onCancel={(e) => { e.preventDefault(); close() }}>
-      <Level value={level} full />
+      <div className="sky" aria-hidden="true"><div className="sky-image" /></div>
       <header>
-        <button type="button" className="icon-button" aria-label="Hide timer, keep it running" onClick={close}><X size={22} /></button>
+        <button type="button" className="icon-button" aria-label="Hide timer, keep it running" onClick={close}><X size={20} strokeWidth={1.8} /></button>
         <p>{t.mode === 'pomodoro' ? `${PHASE[t.phase]}, round ${t.round} of ${d.settings.rounds}` : t.finished ? 'Time is up' : ''}</p>
       </header>
       <div className="focus-main">
-        <p className="focus-time" role="timer">{shownTime(t, now)}</p>
+        <div className="dial">
+          <Dial value={level} />
+          <p className="focus-time" role="timer">{shownTime(t, now)}</p>
+        </div>
         <p className="focus-task">{t.phase === 'focus' ? task?.title ?? 'Nothing specific' : 'Stand up. Look at something far away.'}</p>
       </div>
       <div className="focus-actions">
@@ -127,7 +142,7 @@ function Running({ t }: { t: Timer }) {
           </button>
         )}
         <div>
-          {task && !task.doneOn && <button type="button" className="text-button" onClick={() => { toggleTask(task, today); end() }}>Task done</button>}
+          {task && !task.doneOn && <button type="button" className="text-button" onClick={() => { tick(); toggleTask(task, today); end() }}>Task done</button>}
           <button type="button" className="text-button" onClick={end}>{t.finished ? 'Stop here' : 'End session'}</button>
         </div>
       </div>

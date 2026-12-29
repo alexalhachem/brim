@@ -1,14 +1,55 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { tick } from './sound'
 import { close, toasts } from './ui'
 
+const TICK_MS = 420
+
+/**
+ * Lets a tick be seen before the finished item moves away. If the screen changes in between, it still counts.
+ * Returns whether it is ticking, and the function that starts it.
+ */
+export function useTick(finish: () => void): [boolean, () => void] {
+  const [ticking, setTicking] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const latest = useRef(finish)
+  useEffect(() => { latest.current = finish })
+  useEffect(() => () => {
+    if (timer.current === undefined) return
+    clearTimeout(timer.current)
+    timer.current = undefined
+    latest.current()
+  }, [])
+  const begin = () => {
+    if (timer.current !== undefined) return
+    tick()
+    setTicking(true)
+    timer.current = setTimeout(() => {
+      timer.current = undefined
+      setTicking(false)
+      latest.current()
+    }, TICK_MS)
+  }
+  return [ticking, begin]
+}
+
 export function Check({ done, label, onClick }: { done: boolean; label: string; onClick: () => void }) {
+  const [ticking, begin] = useTick(onClick)
   return (
-    <button type="button" className="check" role="checkbox" aria-checked={done} aria-label={label} onClick={onClick}>
+    <button type="button" className="check" role="checkbox" aria-checked={done || ticking} aria-label={label} onClick={done ? onClick : begin}>
       <svg viewBox="0 0 28 28" aria-hidden="true">
-        <circle cx="14" cy="14" r="12.25" />
+        <circle cx="14" cy="14" r="12.5" />
         <path d="M8.5 14.5l3.8 3.8 7.4-8.2" pathLength="1" />
       </svg>
+    </button>
+  )
+}
+
+export function DoneButton({ onDone }: { onDone: () => void }) {
+  const [ticking, begin] = useTick(onDone)
+  return (
+    <button type="button" className={ticking ? 'button done-button ticking' : 'button done-button'} onClick={begin}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19.2 7" pathLength="1" /></svg>Done
     </button>
   )
 }
@@ -42,7 +83,7 @@ export function SheetFrame({ title, action, onSubmit, children, wide }: {
     >
       <form onSubmit={submit} noValidate>
         <header className="sheet-head">
-          <button type="button" className="icon-button" aria-label="Close" onClick={close}><X size={22} /></button>
+          <button type="button" className="icon-button" aria-label="Close" onClick={close}><X size={20} strokeWidth={1.8} /></button>
           <h2>{title}</h2>
           {action ? <button type="submit" className="button button-small">{action}</button> : <span />}
         </header>

@@ -12,7 +12,8 @@ import { TaskForm } from './tasks/TaskForm'
 import { Tasks } from './tasks/Tasks'
 import { CloseDay } from './today/CloseDay'
 import { Today } from './today/Today'
-import { Level } from './ui/Level'
+import { Sky } from './sky/Sky'
+import { skyAt } from './sky/sky'
 import { Toast } from './ui/parts'
 import { go, open, sheet, tab, useNow, useToday, type Tab } from './ui/ui'
 import { ClassForm, CourseForm } from './uni/forms'
@@ -69,11 +70,13 @@ export function App() {
   const failed = saveFailed.use()
   const sheetOpen = !!sheet.use()
   useTimerEnd()
-  const { level, closed } = dayPlan(d, today, now)
+  const { closed } = dayPlan(d, today, now)
+  // Closing the day lets the sun set.
+  const sky = d.settings.sky !== 'auto' ? d.settings.sky : closed ? 'night' : skyAt(now)
 
   return (
     <>
-      <Level value={closed ? 1 : level * 0.94} />
+      <Sky name={sky} calm={current !== 'today'} />
       {failed && <p className="save-failed" role="alert">Storage is full, so your last change is not saved. Save a backup in Settings.</p>}
       {current === 'today' && <Today />}
       {current === 'uni' && <Uni />}
@@ -83,11 +86,11 @@ export function App() {
         <TimerBar />
         <nav aria-label="Main">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button type="button" key={id} className={`tab tab-${id}`} aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
-              <Icon size={22} strokeWidth={current === id ? 2.4 : 1.8} />{label}
+            <button type="button" key={id} className={`tab tab-${id}`} aria-label={label} aria-current={current === id ? 'page' : undefined} onClick={() => go(id)}>
+              <Icon size={21} strokeWidth={1.7} /><span>{label}</span>
             </button>
           ))}
-          <button type="button" className="add" aria-label="Add" onClick={() => add(current, today, closed)}><Plus size={26} /></button>
+          <button type="button" className="add" aria-label="Add" onClick={() => add(current, today, closed)}><Plus size={22} strokeWidth={1.8} /></button>
         </nav>
       </div>
       <OpenSheet />

@@ -4,7 +4,7 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 
 ## The idea
 1. **Today says one thing.** The next thing to do is large. Everything else is quiet below it.
-2. **The day fills up.** Each finished item raises the oxblood level behind the screen. There are no points, badges or rings.
+2. **The sun crosses the sky.** Each finished item moves a small sun along its arc over the sea. There are no points or badges.
 3. **The day gets closed.** It closes only once every open task has an answer: done, tomorrow or deleted. Then three priorities are picked for tomorrow.
 4. **Strict about deciding, forgiving about missing.** One missed day never ends a run. Two in a row do. On a rough day, only the priorities count. An all-or-nothing app gets deleted after the first bad week.
 
@@ -16,9 +16,12 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - Today warns when time estimates do not fit between now and 22:00, minus classes.
 
 ## Design
-- One typeface: Hanken Grotesk. One dark theme: near-black, oxblood, warm white. All values are in `src/styles/tokens.css`.
-- The rising level is the only decorative element. Other motion only confirms an action.
-- No cards around content, no gradients, no glass, no emoji.
+- The backdrop is a sky over the sea that follows the real time: morning, midday, evening, night. Closing the day brings the night. Settings can fix one sky.
+- Morning and midday use dark text on pale frosted panels. Evening and night use white text on deep ones. All values are in `src/styles/tokens.css`.
+- One typeface, Hanken Grotesk: thin for numbers, medium for text. Actions are pills, black or white.
+- The sun is the only warm accent. Motion confirms an action or shows time passing, nothing else.
+- The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
+- Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
 ## Status
 ### Version 1 (built)
@@ -37,7 +40,7 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - [ ] Repeating tasks
 
 ### Later, only if missed
-Grades, notes, statistics, a separate Work tab, a light theme.
+Grades, notes, statistics, a separate Work tab.
 
 ## Known limits
 - Data lives only on the device it was entered on, until sync exists.
@@ -53,7 +56,8 @@ src/
   habits/    habits and chores
   focus/     the timer and its screen
   settings/  sound and backups
-  ui/        shared pieces: sheets, checkboxes, the rising level
+  sky/       the backdrop and which one to show
+  ui/        shared pieces: sheets, checkboxes, the sun's arc
   styles/    design values and styles
 ```
 `demo/` builds a clickable preview with sample data (`npm run demo`). It is not part of the real app.

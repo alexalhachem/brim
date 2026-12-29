@@ -1,0 +1,52 @@
+<canvas id=c></canvas><script>
+const FS=`#version 300 es
+precision highp float; out vec4 o; uniform vec2 R; uniform vec2 off; uniform float asp;
+uniform vec3 zen,hor,cl,sh,sunc,sea; uniform vec3 sun; uniform float cov,stars,glow,seed;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*f*(f*(f*6.-15.)+10.);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+const mat3 M=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+float fbm(vec3 p,int k){float a=.5,s=0.;for(int i=0;i<k;i++){s+=a*n(p);p=M*p*2.03;a*=.5;}return s;}
+float den(vec3 p,int k){float hh=(p.y-1.1)/1.5;if(hh<0.||hh>1.)return 0.;
+ vec3 q=p*vec3(.62,.9,.62)+seed;float big=n(q*.45+7.);float d=fbm(q,k)*.78+big*.34;
+ float prof=smoothstep(0.,.12,hh)*smoothstep(1.,.25,hh);
+ return clamp((d-cov-(1.-prof)*.22)*3.4,0.,1.);}
+vec3 base(vec3 d){float y=max(d.y,0.);vec3 c=mix(hor,zen,1.-exp(-y*3.1));
+ float s=max(dot(d,sun),0.);c+=sunc*(pow(s,6.)*.22+pow(s,48.)*.32)*glow;return c;}
+vec4 clouds(vec3 d,int steps,int oc){ if(d.y<.012)return vec4(0,0,0,1);
+ float t0=1.1/d.y,t1=min(2.6/d.y,t0+9.);float dt=(t1-t0)/float(steps);float T=1.;vec3 L=vec3(0);
+ float j=h(vec3(gl_FragCoord.xy,seed));
+ for(int i=0;i<steps;i++){float t=t0+(float(i)+j)*dt;vec3 p=d*t;float q=den(p,oc);
+  if(q>.01){float od=0.;for(int k=1;k<=5;k++)od+=den(p+sun*float(k)*.13,3);
+   float li=exp(-od*.85);float pw=1.-exp(-q*5.);
+   float s=max(dot(d,sun),0.);vec3 c=mix(sh,cl,li*mix(.75,1.,pw))+sunc*li*pow(s,10.)*.5*glow;
+   float a=1.-exp(-q*dt*2.6);float far=smoothstep(26.,5.,t);c=mix(hor,c,far*.9+.1);
+   L+=T*a*c;T*=1.-a;if(T<.01)break;}}
+ float f=smoothstep(.012,.075,d.y);return vec4(L*f,mix(1.,T,f));}
+vec3 scene(vec3 d,int st,int oc){vec3 c=base(d);vec4 k=clouds(d,st,oc);
+ if(stars>0.){vec3 g=floor(d*170.);float r=h(g);vec3 f=fract(d*170.)-.5;c+=step(.9965,r)*smoothstep(.36,.0,length(f))*stars*smoothstep(.05,.4,d.y)*(.35+.65*h(g+3.));}
+ return c*k.a+k.rgb;}
+void main(){vec2 uv=(gl_FragCoord.xy+off)/R;float v=uv.y-.60; // horizon 40% from the top
+ vec3 d=normalize(vec3((uv.x-.5)*asp*1.9,v*1.9,1.));vec3 c;
+ if(v>0.)c=scene(d,56,6);
+ else{float dist=.05/(-d.y+.002);vec3 p=d*dist*22.;
+  float w=(n(vec3(p.x*1.3,p.z*3.2,1.))-.5)+(n(vec3(p.x*3.1,p.z*7.,4.))-.5)*.5;
+  float amp=.05*smoothstep(0.,.25,-d.y)+.012;
+  vec3 r=normalize(vec3(d.x+w*amp*.7,-d.y*.8+.015+abs(w)*amp*1.5,d.z));
+  float fr=pow(1.-max(-d.y,0.),3.2);
+  c=mix(sea,scene(r,22,4),clamp(.2+fr*.75,0.,1.));
+  c=mix(c,hor,smoothstep(.05,0.,-d.y)*.55);
+  c+=w*.03;}
+ c=mix(c,hor,smoothstep(.035,0.,abs(v))*.5);
+ o=vec4(c,1);}`;
+const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
+window.render=(W,H,p)=>{c.width=W;c.height=H;const g=c.getContext('webgl2',{preserveDrawingBuffer:true});
+const S=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);return x};
+const P=g.createProgram();g.attachShader(P,S(g.VERTEX_SHADER,`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`));g.attachShader(P,S(g.FRAGMENT_SHADER,FS));g.linkProgram(P);g.useProgram(P);
+const u=(n,v)=>{const l=g.getUniformLocation(P,n);v.length===3?g.uniform3fv(l,v):v.length===2?g.uniform2fv(l,v):g.uniform1f(l,v)};
+u('R',[W,H]);u('off',[0,0]);u('asp',W/H);for(const k of['zen','hor','cl','sh','sunc','sea'])u(k,hex(p[k]));
+const s=p.sun,m=Math.hypot(...s);u('sun',s.map(x=>x/m));for(const k of['cov','stars','glow','seed'])u(k,p[k]);
+g.viewport(0,0,W,H);g.enable(g.SCISSOR_TEST);for(let y=0;y<H;y+=64){g.scissor(0,y,W,64);g.drawArrays(g.TRIANGLES,0,3);g.finish()}
+return c.toDataURL('image/png')}
+</script>

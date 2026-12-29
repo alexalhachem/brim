@@ -4,6 +4,7 @@ import { choreDueIn, habitRun, lastDone, routineDone } from '../data/plan'
 import { db, live } from '../data/store'
 import type { DB, Routine } from '../data/types'
 import { Check, Empty } from '../ui/parts'
+import { tick } from '../ui/sound'
 import { open, useToday } from '../ui/ui'
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
@@ -29,7 +30,7 @@ function Week({ d, r, today }: { d: DB; r: Routine; today: string }) {
         const done = routineDone(d, r.id, date)
         return (
           <button type="button" key={date} aria-pressed={done} aria-label={`${r.title}, ${ago ? name : 'today'}`}
-            className={r.days.includes(weekday(date)) ? '' : 'off'} onClick={() => toggleRoutine(r.id, date)}>{name[0]}</button>
+            className={r.days.includes(weekday(date)) ? '' : 'off'} onClick={() => { if (!done) tick(); toggleRoutine(r.id, date) }}>{name[0]}</button>
         )
       })}
     </div>
@@ -50,10 +51,10 @@ export function Habits() {
         {habits.length ? (
           <ul className="habits">
             {habits.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="row-main" onClick={() => open({ type: 'routine', id: r.id })}>
+              <li key={r.id} className="panel">
+                <button type="button" className="habit-head" onClick={() => open({ type: 'routine', id: r.id })}>
                   <span className="row-title">{r.title}</span>
-                  <span className="row-meta">{habitMeta(d, r, today)}</span>
+                  <span className="habit-run"><b>{habitRun(d, r, today)}</b>{habitRun(d, r, today) === 1 ? 'day' : 'days'}</span>
                 </button>
                 <Week d={d} r={r} today={today} />
               </li>

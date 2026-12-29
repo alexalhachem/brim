@@ -2,17 +2,14 @@ import { toast } from '../ui/ui'
 import { addDays } from './dates'
 import { MAX_PRIORITIES, routineDone } from './plan'
 import { db, live, put, remove, restore } from './store'
-import { tick } from '../ui/sound'
 import type { Table, Task } from './types'
 
 export function toggleTask(t: Task, today: string) {
-  if (!t.doneOn) tick()
   put('tasks', { id: t.id, doneOn: t.doneOn ? undefined : today })
 }
 
 export function toggleRoutine(routineId: string, date: string) {
   const done = routineDone(db.get(), routineId, date)
-  if (!done) tick()
   put('logs', { id: `${routineId}:${date}`, routineId, date, deletedAt: done ? new Date().toISOString() : null })
 }
 

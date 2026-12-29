@@ -40,3 +40,9 @@ const sample: DB = {
 }
 
 if (!db.get().tasks.length && !db.get().routines.length) db.set(sample)
+
+// Inside the drawn phone, leave room for its status bar and home indicator.
+if (location.hash === '#framed') {
+  document.documentElement.style.setProperty('--safe-top', '50px')
+  document.documentElement.style.setProperty('--safe-bottom', '26px')
+}

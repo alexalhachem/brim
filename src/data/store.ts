@@ -23,7 +23,7 @@ const KEY = 'brim.db'
 const stamp = () => new Date().toISOString()
 export const newId = () => crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)
 
-export const defaultSettings: Settings = { focus: 25, short: 5, long: 15, rounds: 4, sound: false }
+export const defaultSettings: Settings = { focus: 25, short: 5, long: 15, rounds: 4, sound: false, sky: 'auto' }
 
 export function emptyDB(): DB {
   const area = (id: string, name: string) => ({ id, name, updatedAt: stamp() })
