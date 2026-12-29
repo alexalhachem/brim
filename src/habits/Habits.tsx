@@ -5,6 +5,7 @@ import { db, live } from '../data/store'
 import type { DB, Routine } from '../data/types'
 import { Check, Empty } from '../ui/parts'
 import { tick } from '../ui/sound'
+import { useGlide } from '../ui/useGlide'
 import { open, useToday } from '../ui/ui'
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
@@ -30,7 +31,7 @@ function Week({ d, r, today }: { d: DB; r: Routine; today: string }) {
         const done = routineDone(d, r.id, date)
         return (
           <button type="button" key={date} aria-pressed={done} aria-label={`${r.title}, ${ago ? name : 'today'}`}
-            className={r.days.includes(weekday(date)) ? '' : 'off'} onClick={() => { if (!done) tick(); toggleRoutine(r.id, date) }}>{name[0]}</button>
+            className={`${r.days.includes(weekday(date)) ? '' : 'off'} ${ago ? '' : 'now-day'}`} onClick={() => { if (!done) tick(); toggleRoutine(r.id, date) }}>{name[0]}</button>
         )
       })}
     </div>
@@ -40,11 +41,12 @@ function Week({ d, r, today }: { d: DB; r: Routine; today: string }) {
 export function Habits() {
   const d = db.use()
   const today = useToday()
+  const page = useGlide()
   const all = live(d.routines)
   const habits = all.filter((r) => r.type === 'habit')
   const chores = all.filter((r) => r.type === 'chore').sort((a, b) => choreDueIn(d, a, today) - choreDueIn(d, b, today))
   return (
-    <main className="page">
+    <main className="page" ref={page}>
       <header className="page-head"><h1>Habits</h1></header>
       <section>
         <h2>Daily</h2>

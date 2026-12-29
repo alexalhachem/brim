@@ -16,7 +16,7 @@ const point = (v: number) => {
 const PATH = Array.from({ length: 121 }, (_, i) => `${i ? 'L' : 'M'}${point(i / 120).map((n) => n.toFixed(2)).join(' ')}`).join('')
 
 /** The sun's path over the horizon. It moves forward each time something is finished. */
-export function Arc({ value, label }: { value: number; label: string }) {
+export function Arc({ value, label, stops = 0 }: { value: number; label: string; stops?: number }) {
   const sun = useRef<SVGGElement>(null)
   const line = useRef<SVGPathElement>(null)
   const pulse = useRef<SVGCircleElement>(null)
@@ -59,13 +59,18 @@ export function Arc({ value, label }: { value: number; label: string }) {
     <svg className="arc" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
       <defs>
         <radialGradient id="sunlight">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
-          <stop offset="0.35" stopColor="#ffe9c9" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#ffdcae" stopOpacity="0" />
+          <stop offset="0" stopColor="var(--sun)" stopOpacity="0.95" />
+          <stop offset="0.35" stopColor="var(--glow)" stopOpacity="0.55" />
+          <stop offset="1" stopColor="var(--glow)" stopOpacity="0" />
         </radialGradient>
       </defs>
       <path className="arc-track" d={PATH} />
       <path className="arc-line" ref={line} d={PATH} />
+      {/* One stop for each thing to do. Beyond fifteen they would only be noise. */}
+      {stops > 1 && stops <= 15 && Array.from({ length: stops - 1 }, (_, i) => {
+        const [cx, cy] = point((i + 1) / stops)
+        return <circle key={`${stops}-${i}`} className="arc-stop" cx={cx} cy={cy} r="2.4" />
+      })}
       <g ref={sun}>
         <circle r="30" fill="url(#sunlight)" />
         <circle ref={pulse} className="arc-pulse" r="9" />

@@ -13,6 +13,7 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - At most three priorities a day.
 - Habits run on chosen weekdays. Chores come back a number of days after they were last done.
 - A class takes over the top of Today 20 minutes before it starts.
+- Today lists only the classes still to come. The timetable keeps the whole week and shows the free time between classes.
 - Today warns when time estimates do not fit between now and 22:00, minus classes.
 
 ## Design
@@ -21,6 +22,9 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 - One typeface, Hanken Grotesk: thin for numbers, medium for text. Actions are pills, black or white.
 - The sun is the only warm accent. Motion confirms an action or shows time passing, nothing else.
 - The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
+- Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
+- Numbers are set with minus and plus buttons, so the keyboard stays closed. Forms show the essentials first.
+- Only the floating bar and the area behind the clock use blur. Blurring every panel would make scrolling stutter.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
 ## Status

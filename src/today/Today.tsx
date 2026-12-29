@@ -1,13 +1,15 @@
 import { Play, Settings, Timer } from 'lucide-react'
+import { useState } from 'react'
 import { toggleRoutine, toggleTask } from '../data/actions'
-import { duration, longDate, toMinutes } from '../data/dates'
-import { closedRun, dayPlan } from '../data/plan'
+import { addDays, duration, longDate, toMinutes } from '../data/dates'
+import { byUrgency, classesOn, closedRun, dayPlan, focusedOn } from '../data/plan'
 import { db, live, put } from '../data/store'
-import type { Routine } from '../data/types'
+import type { DB, Routine } from '../data/types'
 import { choreMeta, habitMeta } from '../habits/Habits'
 import { taskMeta, TaskRow } from '../tasks/TaskRow'
 import { Arc } from '../ui/Arc'
 import { Check, DoneButton } from '../ui/parts'
+import { useGlide } from '../ui/useGlide'
 import { open, useNow, useToday } from '../ui/ui'
 import { start } from '../focus/timer'
 import { unlockSound } from '../ui/sound'
@@ -19,6 +21,10 @@ export function Today() {
   const p = dayPlan(d, today, now)
   const course = (id: string) => d.courses.find((c) => c.id === id)?.name ?? 'Class'
   const total = p.done + p.left
+  // The timetable keeps the whole day. Here, a class that is over or already in the headline only takes up space.
+  const classes = p.classes.filter((c) => toMinutes(c.end) > p.minute && !(p.next?.type === 'class' && p.next.slot === c))
+  const page = useGlide()
+  const [inSafari, setInSafari] = useState(needsInstall)
   const isNew = !live(d.tasks).length && !live(d.routines).length && !live(d.classes).length
 
   const nextTask = p.next?.type === 'task' ? p.next.task : undefined
@@ -43,7 +49,7 @@ export function Today() {
   }
 
   return (
-    <main className="page today">
+    <main className="page today" ref={page}>
       <header className="today-head">
         <p>{longDate(today)}</p>
         <button type="button" className="icon-button" aria-label="Focus timer" onClick={() => open({ type: 'focus' })}><Timer size={20} strokeWidth={1.7} /></button>
@@ -51,9 +57,9 @@ export function Today() {
       </header>
 
       <div className="gauge">
-        <Arc value={p.closed ? 1 : p.level} label={`${p.done} of ${total} done today`} />
+        <Arc value={p.closed ? 1 : p.level} stops={p.closed ? 0 : total} label={`${p.done} of ${total} done today`} />
         {p.closed ? (
-          <div className="gauge-text"><p className="gauge-word">Day closed</p><p>{closedSummary(p.done, closedRun(d, today))}</p></div>
+          <div className="gauge-text"><p className="gauge-word">Day closed</p><p>{closedSummary(p.done, closedRun(d, today), focusedOn(d, today))}</p></div>
         ) : total > 0 ? (
           <div className="gauge-text"><p className="gauge-number" key={p.done}>{p.done}<span>/{total}</span></p><p>{p.left ? 'done today' : 'all done today'}</p></div>
         ) : (
@@ -65,7 +71,7 @@ export function Today() {
         {p.closed ? (
           <>
             <h1>Nothing more to do</h1>
-            <p className="now-meta">The rest can wait until tomorrow.</p>
+            <p className="now-meta">{tomorrowLine(d, today)}</p>
             <div className="now-actions"><button type="button" className="button button-quiet" onClick={() => put('days', { id: today, closed: false })}>Reopen today</button></div>
           </>
         ) : p.next?.type === 'class' ? (
@@ -90,6 +96,12 @@ export function Today() {
             <h1>{nextRoutine.title}</h1>
             <p className="now-meta">{nextRoutine.type === 'habit' ? habitMeta(d, nextRoutine, today) : choreMeta(d, nextRoutine, today)}</p>
             <div className="now-actions"><DoneButton onDone={() => toggleRoutine(nextRoutine.id, today)} /></div>
+          </>
+        ) : isNew && inSafari ? (
+          <>
+            <h1>First, add Brim to your Home Screen</h1>
+            <p className="now-meta">Tap Share, then Add to Home Screen, and open it from its icon. What you enter here in Safari does not move over.</p>
+            <div className="now-actions"><button type="button" className="button button-quiet" onClick={() => setInSafari(false)}>Continue in Safari</button></div>
           </>
         ) : isNew ? (
           <>
@@ -120,13 +132,13 @@ export function Today() {
         <p className="notice panel">You have planned {duration(p.planned)}, but only {duration(p.free)} is free before 22:00. Move something to tomorrow.</p>
       )}
 
-      {!!p.classes.length && !p.closed && (
+      {!!classes.length && !p.closed && (
         <section>
           <h2>Classes</h2>
           <ul className="tiles">
-            {p.classes.map((c) => (
+            {classes.map((c) => (
               <li key={c.id}>
-                <button type="button" className={toMinutes(c.end) <= p.minute ? 'tile tile-past' : 'tile'} onClick={() => open({ type: 'class', id: c.id })}>
+                <button type="button" className="tile" onClick={() => open({ type: 'class', id: c.id })}>
                   <span className="tile-big">{c.start}</span>
                   <span className="row-title">{course(c.courseId)}</span>
                   <span className="row-meta">{[c.room, `until ${c.end}`].filter(Boolean).join(', ')}</span>
@@ -162,9 +174,24 @@ export function Today() {
   )
 }
 
+/** On an iPhone, Safari and the Home Screen icon keep separate data, so say so before anything is typed in. */
+const needsInstall = () =>
+  import.meta.env.MODE !== 'demo' && /iPhone|iPad/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches
+
+function tomorrowLine(d: DB, today: string) {
+  const tomorrow = addDays(today, 1)
+  const first = classesOn(d, tomorrow)[0]
+  const name = first && d.courses.find((c) => c.id === first.courseId)?.name
+  const priority = live(d.tasks).filter((t) => t.star === tomorrow && !t.doneOn).sort(byUrgency(tomorrow))[0]
+  if (first && priority) return `Tomorrow: ${name ?? 'class'} at ${first.start}, and ${priority.title} comes first.`
+  if (first) return `Tomorrow starts with ${name ?? 'a class'} at ${first.start}.`
+  if (priority) return `Tomorrow starts with ${priority.title}.`
+  return 'The rest can wait until tomorrow.'
+}
+
 const greeting = (now: Date) => (now.getHours() < 5 ? 'Good night' : now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening')
 
-function closedSummary(done: number, run: number) {
+function closedSummary(done: number, run: number, focused: number) {
   const things = done ? `${done} ${done === 1 ? 'thing' : 'things'} done.` : 'Rested.'
-  return run > 1 ? `${things} ${run} days closed in a row.` : things
+  return [things, focused && `${duration(focused)} focused.`, run > 1 && `${run} days in a row.`].filter(Boolean).join(' ')
 }

@@ -47,7 +47,7 @@ export function relativeDay(date: string, today: string) {
   if (n === 0) return 'today'
   if (n === 1) return 'tomorrow'
   if (n === -1) return 'yesterday'
-  if (n > 1 && n < 7) return DAY_NAMES[weekday(date)]
+  if (n > 1 && n < 7) return DAY_NAMES[weekday(date)].slice(0, 3)
   return parseDate(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 

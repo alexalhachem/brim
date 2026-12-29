@@ -15,6 +15,7 @@
   --nav-gap: calc(max(var(--safe-bottom) - 8px, 0px) + 12px);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   --sun: #fffaf0;
+  --glow: #ffe3bd;
 
   /* Light skies */
   color-scheme: light;
@@ -22,7 +23,7 @@
   --ink-2: #456070;
   --on-sky: #0f222d;
   --on-sky-2: #1f3b4a;
-  --panel: rgb(246 251 252 / 0.72);
+  --panel: rgb(244 249 251 / 0.78);
   --panel-edge: rgb(255 255 255 / 0.75);
   --soft: rgb(15 34 45 / 0.07);
   --line: rgb(15 34 45 / 0.09);
@@ -44,7 +45,7 @@
   --ink-2: #b4c6d3;
   --on-sky: #ffffff;
   --on-sky-2: #dbe6ee;
-  --panel: rgb(22 41 60 / 0.6);
+  --panel: rgb(24 44 64 / 0.74);
   --panel-edge: rgb(255 255 255 / 0.13);
   --soft: rgb(255 255 255 / 0.11);
   --line: rgb(255 255 255 / 0.1);
@@ -57,6 +58,6 @@
   --late: #ffb199;
   --track: rgb(255 255 255 / 0.28);
 }
-:root[data-sky='dusk'] { --sky-tall: url('../sky/dusk-tall.webp'); --sky-wide: url('../sky/dusk-wide.webp'); --ground: #22334a; --on-sky-2: #ffffff; --panel: rgb(38 47 70 / 0.62); --sheet: #232f48; }
-:root[data-sky='night'] { --sky-tall: url('../sky/night-tall.webp'); --sky-wide: url('../sky/night-wide.webp'); --ground: #10253a; }
+:root[data-sky='dusk'] { --sky-tall: url('../sky/dusk-tall.webp'); --sky-wide: url('../sky/dusk-wide.webp'); --ground: #22334a; --on-sky-2: #ffffff; --panel: rgb(40 49 72 / 0.76); --sheet: #232f48; }
+:root[data-sky='night'] { --sky-tall: url('../sky/night-tall.webp'); --sky-wide: url('../sky/night-wide.webp'); --sun: #f1f7fd; --glow: #bcd8f0; --ground: #10253a; }
 @media (min-width: 900px) { :root { --gutter: 48px; } }

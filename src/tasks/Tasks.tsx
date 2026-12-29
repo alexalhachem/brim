@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { byUrgency } from '../data/plan'
 import { db, live } from '../data/store'
 import { Empty } from '../ui/parts'
+import { useGlide } from '../ui/useGlide'
 import { open, useToday } from '../ui/ui'
 import { TaskRow } from './TaskRow'
 
 export function Tasks() {
   const d = db.use()
   const today = useToday()
+  const page = useGlide()
   const [areaId, setArea] = useState('all')
   const areas = live(d.areas)
   const area = areas.find((a) => a.id === areaId)
@@ -19,7 +21,7 @@ export function Tasks() {
   const row = (t: (typeof tasks)[number]) => <TaskRow key={t.id} task={t} today={today} showArea={!area} />
 
   return (
-    <main className="page">
+    <main className="page" ref={page}>
       <header className="page-head">
         <h1>Tasks</h1>
         <button type="button" className="text-button" onClick={() => open({ type: 'areas' })}>Edit areas</button>

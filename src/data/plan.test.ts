@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
 import { addDays, dayOf, dueLabel, weekday } from './dates'
-import { choreDueIn, closedRun, dayPlan, habitRun } from './plan'
+import { choreDueIn, closedRun, dayPlan, habitRun, nextClass } from './plan'
 import { skyAt } from '../sky/sky'
 import { defaultSettings, emptyDB, readDB } from './store'
 import type { DB, Routine, Task } from './types'
@@ -82,6 +82,17 @@ describe('what comes next', () => {
   })
   it('does not bring classes back after midnight', () =>
     expect(dayPlan(d, TODAY, new Date(2026, 11, 29, 1)).next?.type).toBe('task'))
+})
+
+describe('next class', () => {
+  const slot = (id: string, day: number, start: string) => ({ ...base, id, courseId: 'x', day, start, end: '23:00' })
+  const d = make({ classes: [slot('mon', 0, '10:00'), slot('thu', 3, '13:00')] })
+  it('looks past classes that have started, and around the week', () => {
+    expect(nextClass(d, 'x', TODAY, 9 * 60)?.slot.id).toBe('mon')
+    expect(nextClass(d, 'x', TODAY, 10 * 60)?.slot.id).toBe('thu')
+    expect(nextClass(make({ classes: [slot('mon', 0, '10:00')] }), 'x', TODAY, 11 * 60)?.date).toBe(addDays(TODAY, 7))
+    expect(nextClass(d, 'other', TODAY, 0)).toBeUndefined()
+  })
 })
 
 describe('runs', () => {

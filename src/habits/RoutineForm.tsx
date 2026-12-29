@@ -3,7 +3,7 @@ import { removeWithUndo } from '../data/actions'
 import { DAY_NAMES } from '../data/dates'
 import { db, put } from '../data/store'
 import type { Routine } from '../data/types'
-import { Choice, Field, SheetFrame } from '../ui/parts'
+import { Choice, Field, SheetFrame, Stepper } from '../ui/parts'
 import { close, useToday } from '../ui/ui'
 
 export function RoutineForm({ id, preset }: { id?: string; preset?: Partial<Routine> }) {
@@ -37,9 +37,10 @@ export function RoutineForm({ id, preset }: { id?: string; preset?: Partial<Rout
           </div>
         </div>
       ) : (
-        <Field label="Comes back after how many days?" hint="Counted from the last time you did it.">
-          <input type="number" inputMode="numeric" min="1" value={r.every || ''} onChange={(e) => set({ every: Number(e.target.value) })} />
-        </Field>
+        <div className="field">
+          <Stepper label="Comes back after" value={r.every} step={1} max={365} unit={(n) => (n === 1 ? '1 day' : `${n} days`)} onChange={(every) => set({ every })} />
+          <span className="hint">Counted from the last time you did it.</span>
+        </div>
       )}
       {old && <div className="sheet-foot"><button type="button" className="text-button" onClick={() => { removeWithUndo('routines', old.id, `"${old.title}"`); close() }}>Delete {old.type}</button></div>}
     </SheetFrame>

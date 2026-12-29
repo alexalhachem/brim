@@ -131,3 +131,15 @@ export function dayPlan(d: DB, today: string, now: Date) {
 
 export const focusedMinutes = (d: DB, taskId: string) =>
   live(d.sessions).filter((s) => s.taskId === taskId).reduce((sum, s) => sum + s.minutes, 0)
+
+export const focusedOn = (d: DB, date: string) =>
+  live(d.sessions).filter((s) => s.date === date).reduce((sum, s) => sum + s.minutes, 0)
+
+/** The next time a course meets, today included if it has not started yet. */
+export function nextClass(d: DB, courseId: string, today: string, minute: number) {
+  for (let n = 0; n <= 7; n++) {
+    const date = addDays(today, n)
+    const slot = classesOn(d, date).find((c) => c.courseId === courseId && (n > 0 || toMinutes(c.start) > minute))
+    if (slot) return { slot, date }
+  }
+}

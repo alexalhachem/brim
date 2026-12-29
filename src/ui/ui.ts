@@ -32,7 +32,22 @@ export const go = (t: Tab) => {
 
 export const sheet = createStore<Sheet | null>(null)
 export const open = (s: Sheet) => sheet.set(s)
-export const close = () => sheet.set(null)
+
+/** Slides the open sheet away, then removes it. It ignores taps meanwhile, so nothing is saved twice. */
+export function close() {
+  const current = sheet.get()
+  const el = document.querySelector<HTMLDialogElement>('dialog[open]')
+  if (!current || !el || matchMedia('(prefers-reduced-motion: reduce)').matches) return sheet.set(null)
+  if (el.inert) return
+  el.inert = true
+  const timing = { duration: 260, easing: 'cubic-bezier(.4,0,.7,.2)', fill: 'forwards' } as const
+  el.animate([{}, { opacity: 0 }], { ...timing, pseudoElement: '::backdrop' })
+  const away = el.classList.contains('sheet') ? { transform: `translateY(${el.offsetHeight}px)` } : { opacity: 0 }
+  el.animate([{}, away], timing)
+  setTimeout(() => {
+    if (sheet.get() === current) sheet.set(null)
+  }, 250)
+}
 
 type Toast = { text: string; action?: { label: string; run: () => void } }
 export const toasts = createStore<Toast | null>(null)

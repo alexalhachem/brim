@@ -1,5 +1,5 @@
-import { X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Minus, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import { tick } from './sound'
 import { close, toasts } from './ui'
 
@@ -71,7 +71,27 @@ export function SheetFrame({ title, action, onSubmit, children, wide }: {
   }, [])
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    onSubmit?.()
+    if (!ref.current?.inert) onSubmit?.()
+  }
+  // Pull the top of the sheet down to close it, as in other iPhone apps.
+  const drag = useRef<{ y: number; at: number } | null>(null)
+  const onDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' || (e.target as Element).closest('button')) return
+    drag.current = { y: e.clientY, at: e.timeStamp }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onMove = (e: PointerEvent<HTMLElement>) => {
+    if (drag.current && ref.current) ref.current.style.transform = `translateY(${Math.max(0, e.clientY - drag.current.y)}px)`
+  }
+  const onUp = (e: PointerEvent<HTMLElement>) => {
+    const el = ref.current
+    if (!drag.current || !el) return
+    const moved = e.clientY - drag.current.y
+    const speed = moved / Math.max(1, e.timeStamp - drag.current.at)
+    drag.current = null
+    if (e.type === 'pointerup' && (moved > 140 || (moved > 24 && speed > 0.5))) return close()
+    if (moved > 0) el.animate([{ transform: el.style.transform }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.16,1,.3,1)' })
+    el.style.transform = ''
   }
   return (
     <dialog
@@ -82,7 +102,7 @@ export function SheetFrame({ title, action, onSubmit, children, wide }: {
       onClick={(e) => e.target === ref.current && close()}
     >
       <form onSubmit={submit} noValidate>
-        <header className="sheet-head">
+        <header className="sheet-head" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
           <button type="button" className="icon-button" aria-label="Close" onClick={close}><X size={20} strokeWidth={1.8} /></button>
           <h2>{title}</h2>
           {action ? <button type="submit" className="button button-small">{action}</button> : <span />}
@@ -101,6 +121,34 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
       {children}
       {hint && <span className="hint">{hint}</span>}
     </label>
+  )
+}
+
+/** Changes a number with taps, so the keyboard never has to open. */
+export function Stepper({ label, value, step = 5, min = step, max = 600, unit, empty, onChange }: {
+  label: string
+  value?: number
+  step?: number
+  min?: number
+  max?: number
+  unit?: (n: number) => string
+  /** Shown when nothing is set. Going below the minimum then clears the value. */
+  empty?: string
+  onChange: (n: number | undefined) => void
+}) {
+  const down = () => {
+    if (value === undefined) return
+    const next = (Math.ceil(value / step) - 1) * step
+    onChange(next < min ? (empty ? undefined : min) : next)
+  }
+  const up = () => onChange(value === undefined ? min : Math.min(max, (Math.floor(value / step) + 1) * step))
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <span className="field-label">{label}</span>
+      <button type="button" aria-label={`Less, ${label}`} disabled={value === undefined || (!empty && value <= min)} onClick={down}><Minus size={18} strokeWidth={1.8} /></button>
+      <output>{value === undefined ? empty : unit ? unit(value) : value}</output>
+      <button type="button" aria-label={`More, ${label}`} disabled={value !== undefined && value >= max} onClick={up}><Plus size={18} strokeWidth={1.8} /></button>
+    </div>
   )
 }
 

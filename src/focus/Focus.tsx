@@ -4,7 +4,7 @@ import { toggleTask } from '../data/actions'
 import { duration } from '../data/dates'
 import { byUrgency, dayPlan } from '../data/plan'
 import { db, live, saveSettings } from '../data/store'
-import { Choice, Field, SheetFrame } from '../ui/parts'
+import { Choice, Field, SheetFrame, Stepper } from '../ui/parts'
 import { chime, tick, unlockSound } from '../ui/sound'
 import { close, useNow, useToday } from '../ui/ui'
 import { advance, elapsed, finishIfOver, nextPhase, pause, resume, start, stop, timer, type Mode, type Timer } from './timer'
@@ -62,10 +62,9 @@ function Setup({ taskId }: { taskId?: string }) {
   const plan = dayPlan(d, today, new Date())
   const [task, setTask] = useState(taskId ?? '')
   const options = [...new Set([...plan.tasks, ...live(d.tasks).filter((t) => !t.doneOn).sort(byUrgency(today))])]
-  const number = (key: 'focus' | 'short' | 'long' | 'rounds', label: string) => (
-    <Field label={label}>
-      <input type="number" inputMode="numeric" min="1" defaultValue={s[key]} onChange={(e) => { const n = Number(e.target.value); if (n >= 1) saveSettings({ [key]: n }) }} />
-    </Field>
+  const min = (n: number) => `${n} min`
+  const steps = (key: 'focus' | 'short' | 'long' | 'rounds', label: string, step: number, max: number) => (
+    <Stepper label={label} value={s[key]} step={step} max={max} unit={key === 'rounds' ? undefined : min} onChange={(n) => saveSettings({ [key]: n })} />
   )
   const go = () => {
     unlockSound()
@@ -82,9 +81,9 @@ function Setup({ taskId }: { taskId?: string }) {
       <Choice label="Timer type" value={mode} onChange={setMode}
         options={[{ value: 'pomodoro', label: 'Pomodoro' }, { value: 'timer', label: 'Timer' }, { value: 'open', label: 'Count up' }]} />
       {mode === 'pomodoro' && (
-        <div className="quad">{number('focus', 'Focus, min')}{number('short', 'Break, min')}{number('long', 'Long break, min')}{number('rounds', 'Rounds')}</div>
+        <div className="steppers">{steps('focus', 'Focus', 5, 120)}{steps('short', 'Break', 1, 30)}{steps('long', 'Long break', 5, 60)}{steps('rounds', 'Rounds', 1, 12)}</div>
       )}
-      {mode === 'timer' && <Field label="Minutes"><input type="number" inputMode="numeric" min="1" value={minutes || ''} onChange={(e) => setMinutes(Number(e.target.value))} /></Field>}
+      {mode === 'timer' && <div className="steppers"><Stepper label="Length" value={minutes} max={240} unit={duration} onChange={(n) => setMinutes(n ?? 5)} /></div>}
       {mode === 'open' && <p className="hint">Runs until you stop it.</p>}
       <div className="sheet-foot"><button type="submit" className="button button-big">Start</button></div>
       <p className="hint">Keep the app open. An iPhone will not let it ring from a locked screen, so the display stays on while you focus.</p>
@@ -152,5 +151,9 @@ function Running({ t }: { t: Timer }) {
 
 export function Focus({ taskId }: { taskId?: string }) {
   const t = timer.use()
-  return t ? <Running t={t} /> : <Setup taskId={taskId} />
+  // Keeps the finished session on screen while it fades out, instead of flashing the setup.
+  const [last, setLast] = useState(t)
+  if (t && t !== last) setLast(t)
+  const shown = t ?? last
+  return shown ? <Running t={shown} /> : <Setup taskId={taskId} />
 }

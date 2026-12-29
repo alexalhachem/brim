@@ -1,10 +1,10 @@
 import { Play } from 'lucide-react'
 import { useState } from 'react'
 import { removeWithUndo } from '../data/actions'
-import { addDays } from '../data/dates'
+import { addDays, duration } from '../data/dates'
 import { db, live, put } from '../data/store'
 import type { Task, TaskKind } from '../data/types'
-import { Choice, Field, SheetFrame } from '../ui/parts'
+import { Choice, Field, SheetFrame, Stepper } from '../ui/parts'
 import { close, open, toast, useToday } from '../ui/ui'
 
 const KINDS: { value: TaskKind; label: string }[] = [
@@ -24,6 +24,7 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
     return { kind: 'task', ...preset, areaId }
   })
   const [error, setError] = useState('')
+  const [more, setMore] = useState(!!(old?.minutes || old?.firstStep))
   const set = (p: Partial<Task>) => setT((x) => ({ ...x, ...p }))
   const isUni = t.areaId === 'uni'
 
@@ -67,15 +68,19 @@ export function TaskForm({ id, preset }: { id?: string; preset?: Partial<Task> }
           <input type="date" aria-label="Date to do it" value={t.plan} onChange={(e) => set({ plan: e.target.value || undefined })} />
         )}
       </div>
-      <div className="pair">
-        <Field label="Deadline"><input type="date" value={t.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} /></Field>
-        <Field label="Minutes needed">
-          <input type="number" inputMode="numeric" min="1" value={t.minutes ?? ''} onChange={(e) => set({ minutes: Number(e.target.value) || undefined })} />
-        </Field>
-      </div>
-      <Field label="Smallest first step" hint="Something you could do in two minutes, like opening the book on the right page.">
-        <input value={t.firstStep ?? ''} onChange={(e) => set({ firstStep: e.target.value || undefined })} />
+      <Field label="Deadline">
+        <input type="date" value={t.due ?? ''} onChange={(e) => set({ due: e.target.value || undefined })} />
       </Field>
+      {more ? (
+        <>
+          <Stepper label="Time needed" value={t.minutes} step={15} empty="Not set" unit={duration} onChange={(minutes) => set({ minutes })} />
+          <Field label="Smallest first step" hint="Something you could do in two minutes, like opening the book on the right page.">
+            <input value={t.firstStep ?? ''} onChange={(e) => set({ firstStep: e.target.value || undefined })} />
+          </Field>
+        </>
+      ) : (
+        <button type="button" className="button button-quiet" onClick={() => setMore(true)}>Add time needed and a first step</button>
+      )}
       {old && (
         <div className="sheet-foot">
           <button type="button" className="button button-quiet" onClick={() => open({ type: 'focus', taskId: old.id })}><Play size={18} />Focus on this</button>
