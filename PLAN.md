@@ -59,7 +59,8 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - [x] Revision planner and weekly tasks
 - [x] Tasks typed in one line, and how full a day is
 - [x] Flow
-- [ ] On GitHub, published, and tested on the real iPhone
+- [x] On GitHub and published: https://alexalhachem.github.io/brim/
+- [ ] Tested on the real iPhone: clock over the sky, pulling tasks, focus sound, offline
 
 ### Version 2 (next)
 - [ ] Sync between phone and computer, with a private login
