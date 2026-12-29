@@ -40,6 +40,7 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - Morning and midday use dark text on pale frosted panels. Evening and night use white text on deep ones. All values are in `src/styles/tokens.css`.
 - One typeface, Hanken Grotesk: thin for numbers, medium for text. Actions are pills, black or white.
 - The sun is the only warm accent. Motion confirms an action, shows time passing or shows flow, nothing else.
+- The icon is a bowl filled to the brim with the sun above it. It also reads as the sun over the sea. `public/icon.svg` is the original of all sizes.
 - The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
 - Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
 - The add button sits outside the bar, so it never moves when the active tab changes width.
