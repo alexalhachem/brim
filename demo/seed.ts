@@ -9,8 +9,8 @@ const day = (n: number) => addDays(today, n)
 const wd = (n: number) => weekday(day(n))
 const task = (id: string, title: string, t: Partial<Task>): Task => ({ id, title, areaId: 'uni', kind: 'homework', updatedAt, ...t })
 const every = [0, 1, 2, 3, 4, 5, 6]
-const log = (routineId: string, ...ago: number[]) =>
-  ago.map((n) => ({ id: `${routineId}:${day(-n)}`, routineId, date: day(-n), updatedAt }))
+const log = (habitId: string, ...ago: number[]) =>
+  ago.map((n) => ({ id: `${habitId}:${day(-n)}`, habitId, date: day(-n), updatedAt }))
 
 const sample: DB = {
   ...emptyDB(),
@@ -22,20 +22,22 @@ const sample: DB = {
     { id: 'c4', courseId: 'la', day: wd(3), start: '13:00', end: '14:30', room: 'B204' },
   ].map((c) => ({ ...c, updatedAt })),
   tasks: [
-    task('t1', 'Problem set 4', { courseId: 'la', due: today, star: today, firstStep: 'open the notes on eigenvalues', weekly: true }),
+    task('t1', 'Problem set 4', { courseId: 'la', due: today, star: today, firstStep: 'open the notes on eigenvalues', repeat: { days: [wd(0)] } }),
     task('t2', 'Email the internship office', { areaId: 'work', kind: 'task', due: day(-1) }),
     task('t3', 'Read chapter 6', { courseId: 'mi', due: day(2), minutes: 45 }),
     task('t4', 'Midterm', { courseId: 'mi', kind: 'exam', due: day(11) }),
     task('t5', 'Renew train pass', { areaId: 'personal', kind: 'task' }),
+    task('t7', 'Wash the dishes', { areaId: 'home', kind: 'task', plan: today, repeat: { days: [wd(0), wd(2), wd(4)] } }),
+    task('t8', 'Laundry', { areaId: 'home', kind: 'task', plan: day(1), repeat: { days: [wd(1), wd(3)] } }),
+    task('t9', 'Study for the internship', { areaId: 'work', kind: 'task', plan: day(1), minutes: 45, repeat: { days: [0, 1, 2, 3, 4], until: day(18) } }),
     task('t6', 'Print the lab report', { courseId: 'st', due: today, doneOn: today }),
   ],
-  routines: [
-    { id: 'r1', title: 'Meditate 10 minutes', type: 'habit', days: every, every: 7 },
-    { id: 'r2', title: 'Read before bed', type: 'habit', days: every, every: 7 },
-    { id: 'r3', title: 'Clean my room', type: 'chore', days: every, every: 7 },
-    { id: 'r4', title: 'Laundry', type: 'chore', days: every, every: 5 },
-  ].map((r) => ({ ...r, type: r.type as 'habit' | 'chore', startedOn: day(-30), updatedAt })),
-  logs: [...log('r1', 1, 2, 4, 5, 6), ...log('r2', 1, 3), ...log('r3', 9), ...log('r4', 2)],
+  habits: [
+    { id: 'r1', title: 'Meditate 10 minutes', days: every },
+    { id: 'r2', title: 'Read before bed', days: every },
+    { id: 'r3', title: 'Training', days: [wd(1), wd(3), wd(5)] },
+  ].map((h) => ({ ...h, startedOn: day(-30), updatedAt })),
+  logs: [...log('r1', 1, 2, 4, 5, 6), ...log('r2', 1, 3), ...log('r3', 2, 4, 6, 9)],
   days: [1, 2, 3].map((n) => ({ id: day(-n), closed: true, updatedAt })),
 }
 
@@ -53,7 +55,7 @@ addEventListener('message', (e) => {
   if (e.source === parent && FULL_DAYS[e.data?.flow] !== undefined) db.set(withFlow(db.get(), e.data.flow))
 })
 
-if (!db.get().tasks.length && !db.get().routines.length) db.set(withFlow(sample, 2))
+if (!db.get().tasks.length && !db.get().habits.length) db.set(withFlow(sample, 2))
 
 // Inside the drawn phone, leave room for its status bar and home indicator.
 if (location.hash === '#framed') {

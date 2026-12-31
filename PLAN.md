@@ -1,6 +1,6 @@
 # Brim: the plan
 
-A personal app that runs the day: university, to-dos, habits, chores and focus. "Brim" is a working name.
+A personal app that runs the day: university, tasks, habits and focus. "Brim" is a working name.
 
 ## The idea
 1. **Today says one thing.** The next thing to do is large. Everything else is quiet below it.
@@ -9,19 +9,29 @@ A personal app that runs the day: university, to-dos, habits, chores and focus. 
 4. **The day gets closed.** It closes only once every open task has an answer: done, tomorrow or deleted. Then three priorities are picked for tomorrow.
 5. **Strict about deciding, forgiving about missing.** One missed day never ends a run. Two in a row do. On a rough day, only the priorities count. An all-or-nothing app gets deleted after the first bad week.
 
+## What there is
+- **A task is anything to get done.** It has one type (Uni, Personal, Chores, Work, or your own) and happens once, on chosen weekdays, or every few days. A repeating one can have a last day. A chore is a task, not a thing of its own.
+- **A habit is only about discipline.** It runs on chosen weekdays, never ends, and counts how often it was done in a row.
+- **Every thing has one home.** Today shows what counts now. Tasks holds every task, by when it is on. Habits holds the habits. Uni holds exams, the timetable and courses on one page. Homework is a task, and is also listed on the page of its course.
+- **The + button always opens the same form**, with a switch between task and habit. The screen it was opened from only fills in what is likely.
+- Every tab shows its name. An icon alone is not enough.
+
 ## Rules worth knowing
+- A repeating task has one open copy. Finishing it adds the next one, so nothing piles up.
+- On chosen days it shows up on those days only. A missed one waits for its next day. Homework is different: a missed deadline stays until it is done.
+- "Every few days" counts from the last time it was done, and waits until it is.
+- A repeating task can be skipped once, moved to tomorrow, or deleted for good. Closing the day offers to skip it, never to delete it.
 - A day ends at 4 am, so finishing something at 1 am counts for the evening before.
-- Flow rises with full days. Four finished things make one. Long tasks count for their length, 25 minutes of focus counts as one thing, two hours of class take the place of one, and habits and chores fill at most half.
+- Flow rises with full days. Four finished things make one. Long tasks count for their length, 25 minutes of focus counts as one thing, two hours of class take the place of one, and habits fill at most half.
 - Two good weeks with a rest day each reach deep flow. One quiet day a week barely matters, several do, even spread out. Closing the day halves the cost, and a rough day costs nothing if something got done. Today can only add, and finishing more never lowers it.
 - At most three priorities a day.
-- Habits run on chosen weekdays. Chores come back a number of days after they were last done.
 - A class takes over the top of Today 20 minutes before it starts.
 - Today lists only the classes still to come. The timetable keeps the whole week and shows the free time between classes.
-- Dates, lengths and repeats typed at the end of a title are understood ("Essay Friday 45 min"). For coursework a day means the deadline, for anything else the day to do it. The form always shows what it understood and can keep the text as written.
+- Dates, lengths and repeats typed at the end of a title are understood ("Essay Friday 45 min", "Dishes every Mon and Fri", "Study every weekday until the 15th"). For coursework a day means the deadline, for anything else the day to do it. The form always shows what it understood and can keep the text as written.
 - Picking a day shows what that day already holds.
 - Revision for an exam is one session per topic, in order, on the lighter days before it, and a last session over everything the day before. Missed sessions can be given new days in one tap. Sessions planned for later stay with their exam and out of the lists.
 - An exam within 14 days without revision shows under "Coming up".
-- Finishing a weekly task adds the next one a week later. Homework that ends in a number counts up.
+- Repeating homework that ends in a number counts up: "Problem set 4" becomes "Problem set 5".
 - Today warns when time estimates do not fit between now and 22:00, minus classes. One tap then moves the least urgent tasks to tomorrow, never a priority or something that is due.
 - Pulling a task to the left moves it to tomorrow. Every move can be undone.
 - During a class, Today offers to add homework for it. New coursework picks the course being taught, up to half an hour after class, and can be due before the next class in one tap.
@@ -44,15 +54,15 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - The icon is a bowl filled to the brim with the sun above it. It also reads as the sun over the sea. `public/icon.svg` is the original of all sizes.
 - The skies are our own renders, not photos. `tools/sky/sky.html` holds the renderer.
 - Things leave the way they came: sheets slide down and can be pulled down, lists glide together when something is finished.
-- The add button sits outside the bar, so it never moves when the active tab changes width.
 - Numbers are set with minus and plus buttons, so the keyboard stays closed. Forms show the essentials first.
 - An iPhone always draws its clock in white, so the sky deepens towards the top, and the page dissolves into it while scrolling.
 - Since iOS 26 an iPhone also blurs installed web apps up to 40px below the clock, and a page cannot turn that off. Content starts below that line (`--top` in `tokens.css`); only the sky lies under it.
 - Only the floating bar uses blur. Blurring every panel would make scrolling stutter.
 - One way to switch views everywhere, a bar with the choices in it. Settings that belong together share one card.
-- Habit days in a row join into one shape, so a run can be seen without counting.
 - A single class or exam is one row. Two or more sit side by side.
 - Tried and dropped: a scroll-driven animation for the fade behind the clock. Browsers keep its last state on pages too short to scroll.
+- Tried and dropped: a row of seven round day buttons under each habit. Nobody could tell what they meant. The list now says it in words, and the days are named switches on the habit's own page.
+- Tried and dropped: chores as a third kind of thing, and a Uni page with three views. Both made it unclear where something belongs.
 - Tried and dropped: a dark red level that rose behind the screen. It read as a glitch.
 
 ## Status
@@ -60,10 +70,11 @@ No study measures "flow over weeks", so this is a model built on the closest evi
 - [x] Today, with next action, minimum day and closing the day
 - [x] Weekly timetable, courses, homework, exams, revision
 - [x] Tasks with areas, deadlines, estimates and a smallest first step
-- [x] Habits and chores
+- [x] Habits
+- [x] Tasks that repeat on chosen days, with a last day (chores are tasks)
 - [x] Focus: pomodoro, timer, count up
 - [x] Works offline, backup and restore, phone and computer layouts
-- [x] Revision planner and weekly tasks
+- [x] Revision planner
 - [x] Tasks typed in one line, and how full a day is
 - [x] Flow
 - [x] On GitHub and published: https://alexalhachem.github.io/brim/
@@ -80,6 +91,7 @@ Grades, notes, statistics, a separate Work tab.
 
 ## Known limits
 - Data lives only on the device it was entered on, until sync exists.
+- Data from earlier versions is converted once (`src/data/upgrade.ts`), and the old copy stays in the browser's storage as `brim.db.before-update`.
 - Apple does not let web apps vibrate from code since iOS 26.5, so a tick cannot be felt.
 - An iPhone will not let a web app ring from a locked screen. The timer keeps the screen on instead, and the time stays correct either way.
 
@@ -89,8 +101,8 @@ src/
   data/      what is stored, the rules for a day, and their tests (no screens in here)
   today/     Today and closing the day
   uni/       timetable, courses, coursework
-  tasks/     task lists, task form, areas
-  habits/    habits and chores
+  tasks/     task lists, task form, types
+  habits/    habits
   focus/     the timer and its screen
   settings/  sound and backups
   sky/       the backdrop and which one to show

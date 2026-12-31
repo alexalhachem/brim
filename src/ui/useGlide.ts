@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
-const MOVERS = '.now-slot, .gauge, .page > section, .page > footer, .rows > li, .habits > li'
+const MOVERS = '.now-slot, .gauge, .page > section, .page > footer, .rows > li'
 
 /** When something is finished or added, everything else glides to its new place instead of jumping. */
 export function useGlide(): RefObject<HTMLElement | null> {

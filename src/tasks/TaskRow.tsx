@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react'
 import { putOff, toggleStar, toggleTask } from '../data/actions'
 import { addDays, dueLabel, duration, relativeDay } from '../data/dates'
-import { focusedMinutes, sessionsOf } from '../data/plan'
+import { focusedMinutes, repeatLabel, sessionsOf } from '../data/plan'
 import { db } from '../data/store'
 import type { DB, Task } from '../data/types'
 import { Check } from '../ui/parts'
@@ -21,14 +21,15 @@ export function taskMeta(d: DB, t: Task, today: string, showArea = true, hideCou
   const isExam = t.kind === 'exam'
   // Without a deadline to show, say which day it is waiting for.
   const waiting = !t.doneOn && t.plan && t.plan > today && t.plan !== t.due
+  const repeats = !t.doneOn && t.repeat && repeatLabel(t.repeat, today)
   return [
     !hideCourse && (course ?? (showArea ? area : undefined)),
     t.kind === 'revision' && !waiting && 'revision',
     isExam && (t.doneOn || !t.due) && 'exam',
     t.due && !t.doneOn && (isExam ? dueLabel(t.due, today).replace(/^due/, 'exam') : dueLabel(t.due, today)),
     isExam && !t.doneOn && t.due && t.due > addDays(today, 1) && (revisionProgress(d, t) ?? 'no revision yet'),
-    waiting && `planned ${relativeDay(t.plan!, today)}`,
-    t.weekly && !t.doneOn && 'weekly',
+    waiting && `${repeats ? '' : 'planned '}${relativeDay(t.plan!, today)}`,
+    repeats,
     spent ? `${duration(spent)} focused` : t.minutes && !t.doneOn && duration(t.minutes),
   ].filter(Boolean).join(', ')
 }

@@ -94,7 +94,7 @@ export function FlowSheet() {
         <p className="hint">{full ? `${full} full ${full === 1 ? 'day' : 'days'} in the last two weeks` : 'No full day in the last two weeks yet'}</p>
       </div>
       <ul className="rows rows-plain">
-        <li className="row"><div className="row-main"><p className="row-title">What lifts it</p><p className="row-meta">Everything you finish. Four things make a full day, or fewer on days with a lot of class. Long tasks and focus time count for more, habits and chores for two at most.</p></div></li>
+        <li className="row"><div className="row-main"><p className="row-title">What lifts it</p><p className="row-meta">Everything you finish. Four things make a full day, or fewer on days with a lot of class. Long tasks and focus time count for more, habits for two at most.</p></div></li>
         <li className="row"><div className="row-main"><p className="row-title">What lowers it</p><p className="row-meta">Quiet days. One a week barely matters, several do. Closing the day halves the cost, and a rough day costs nothing if you finish something.</p></div></li>
         <li className="row"><div className="row-main"><p className="row-title">Why it takes time</p><p className="row-meta">In studies, attention improved over about two weeks and habits took about two months. So deep flow takes two good weeks, and the longer you keep it up, the slower it fades.</p></div></li>
       </ul>

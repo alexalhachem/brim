@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { DB, Rec, Settings, Table } from './types'
+import { upgrade } from './upgrade'
 
 export function createStore<T>(initial: T, onChange?: (value: T) => void) {
   let value = initial
@@ -28,12 +29,12 @@ export const defaultSettings: Settings = { focus: 25, short: 5, long: 15, rounds
 export function emptyDB(): DB {
   const area = (id: string, name: string) => ({ id, name, updatedAt: stamp() })
   return {
-    version: 1,
+    version: 2,
     courses: [],
     classes: [],
-    areas: [area('uni', 'Uni'), area('personal', 'Personal'), area('home', 'Home'), area('work', 'Work')],
+    areas: [area('uni', 'Uni'), area('personal', 'Personal'), area('home', 'Chores'), area('work', 'Work')],
     tasks: [],
-    routines: [],
+    habits: [],
     logs: [],
     days: [],
     sessions: [],
@@ -41,14 +42,14 @@ export function emptyDB(): DB {
   }
 }
 
-const TABLES: Table[] = ['courses', 'classes', 'areas', 'tasks', 'routines', 'logs', 'days', 'sessions']
+const TABLES: Table[] = ['courses', 'classes', 'areas', 'tasks', 'habits', 'logs', 'days', 'sessions']
 
 /** Accepts anything, returns a usable DB or null. Used for loading and for restoring a backup. */
 export function readDB(raw: string | null): DB | null {
   if (!raw) return null
   try {
-    const data = JSON.parse(raw)
-    if (data?.version !== 1) return null
+    const data = upgrade(JSON.parse(raw))
+    if (data?.version !== 2) return null
     if (!TABLES.every((t) => Array.isArray(data[t]) && data[t].every((r: Rec) => typeof r?.id === 'string'))) return null
     return { ...data, settings: { ...defaultSettings, ...data.settings } }
   } catch {
@@ -66,12 +67,23 @@ export const hasStorage = (() => {
 })()
 export const saveFailed = createStore(false)
 
+/** After an update changed how things are stored, the old data stays aside in case something is missing. */
+function keepOld(raw: string, next: DB) {
+  try {
+    localStorage.setItem(`${KEY}.before-update`, raw)
+    localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    /* Storage is full. The old data is still in place and gets converted again next time. */
+  }
+}
+
 function load(): DB {
   if (!hasStorage) return emptyDB()
   const raw = localStorage.getItem(KEY)
   const db = readDB(raw)
   // Never overwrite data we could not read: keep a copy aside first.
   if (raw && !db) localStorage.setItem(`${KEY}.unreadable`, raw)
+  if (raw && db && JSON.parse(raw).version !== db.version) keepOld(raw, db)
   return db ?? emptyDB()
 }
 

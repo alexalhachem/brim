@@ -1,11 +1,11 @@
 import { Play, Settings, Timer } from 'lucide-react'
 import { useState } from 'react'
-import { putOff, toggleRoutine, toggleTask } from '../data/actions'
+import { putOff, toggleHabit, toggleTask } from '../data/actions'
 import { addDays, duration, longDate, toMinutes } from '../data/dates'
-import { byUrgency, canWait, classesOn, dayPlan, focusedOn } from '../data/plan'
+import { byUrgency, canWait, classesOn, dayPlan, focusedOn, openTasks } from '../data/plan'
 import { db, live, put } from '../data/store'
-import type { DB, Routine } from '../data/types'
-import { choreMeta, habitMeta } from '../habits/Habits'
+import type { DB, Habit } from '../data/types'
+import { habitMeta } from '../habits/Habits'
 import { taskMeta, TaskRow } from '../tasks/TaskRow'
 import { Arc } from '../ui/Arc'
 import { Check, DoneButton } from '../ui/parts'
@@ -28,20 +28,20 @@ export function Today() {
   const waiting = p.overloaded ? canWait(d, p, today) : []
   const page = useGlide()
   const [inSafari, setInSafari] = useState(needsInstall)
-  const isNew = !live(d.tasks).length && !live(d.routines).length && !live(d.classes).length
+  const isNew = !live(d.tasks).length && !live(d.habits).length && !live(d.classes).length
 
   const classNow = p.next?.type === 'class' ? p.next.slot.courseId : undefined
   const nextTask = p.next?.type === 'task' ? p.next.task : undefined
-  const nextRoutine = p.next?.type === 'routine' ? p.next.routine : undefined
+  const nextHabit = p.next?.type === 'habit' ? p.next.habit : undefined
   const tasks = p.tasks.filter((t) => t !== nextTask)
-  const routines = p.routines.filter((r) => r !== nextRoutine)
+  const habits = p.habits.filter((h) => h !== nextHabit)
 
-  const routineRow = (r: Routine, done: boolean) => (
-    <li key={r.id} className={done ? 'row row-done' : 'row'}>
-      <Check done={done} label={r.title} onClick={() => toggleRoutine(r.id, today)} />
-      <button type="button" className="row-main" onClick={() => open({ type: 'routine', id: r.id })}>
-        <span className="row-title">{r.title}</span>
-        {!done && <span className="row-meta">{r.type === 'habit' ? habitMeta(d, r, today) : choreMeta(d, r, today)}</span>}
+  const habitRow = (h: Habit, done: boolean) => (
+    <li key={h.id} className={done ? 'row row-done' : 'row'}>
+      <Check done={done} label={h.title} onClick={() => toggleHabit(h.id, today)} />
+      <button type="button" className="row-main" onClick={() => open({ type: 'habit', id: h.id })}>
+        <span className="row-title">{h.title}</span>
+        {!done && <span className="row-meta">{habitMeta(d, h, today)}</span>}
       </button>
     </li>
   )
@@ -75,7 +75,7 @@ export function Today() {
 
       <div className="now-slot">
       <Swipe label="Tomorrow" off={p.closed || !nextTask} onSwipe={() => nextTask && putOff([nextTask], today)}>
-      <div className="now panel" key={p.closed ? 'closed' : nextTask?.id ?? nextRoutine?.id ?? (p.next?.type === 'class' ? p.next.slot.id : 'none')}>
+      <div className="now panel" key={p.closed ? 'closed' : nextTask?.id ?? nextHabit?.id ?? (p.next?.type === 'class' ? p.next.slot.id : 'none')}>
         {p.closed ? (
           <>
             <h1>Nothing more to do</h1>
@@ -102,11 +102,11 @@ export function Today() {
               <button type="button" className="round" aria-label="Just 5 min" onClick={() => begin(nextTask.id, 5)}><b>5</b>min</button>
             </div>
           </>
-        ) : nextRoutine ? (
+        ) : nextHabit ? (
           <>
-            <h1>{nextRoutine.title}</h1>
-            <p className="now-meta">{nextRoutine.type === 'habit' ? habitMeta(d, nextRoutine, today) : choreMeta(d, nextRoutine, today)}</p>
-            <div className="now-actions"><DoneButton onDone={() => toggleRoutine(nextRoutine.id, today)} /></div>
+            <h1><button type="button" onClick={() => open({ type: 'habit', id: nextHabit.id })}>{nextHabit.title}</button></h1>
+            <p className="now-meta">Habit, {habitMeta(d, nextHabit, today)}</p>
+            <div className="now-actions"><DoneButton onDone={() => toggleHabit(nextHabit.id, today)} /></div>
           </>
         ) : isNew && inSafari ? (
           <>
@@ -122,7 +122,7 @@ export function Today() {
               <button type="button" className="button" onClick={() => open({ type: 'course-form' })}>Add a course</button>
               <button type="button" className="button button-quiet" onClick={() => open({ type: 'task', preset: { plan: today } })}>Add a task</button>
             </div>
-            <button type="button" className="text-button" onClick={() => open({ type: 'routine' })}>Or start with a habit</button>
+            <button type="button" className="text-button" onClick={() => open({ type: 'habit' })}>Or start with a habit</button>
           </>
         ) : p.done ? (
           <>
@@ -166,14 +166,14 @@ export function Today() {
       )}
 
       {!p.closed && !!tasks.length && <section><h2>{p.next?.type === 'class' ? 'To do' : 'Then'}</h2><ul className="rows">{tasks.map((t) => <TaskRow key={t.id} task={t} today={today} />)}</ul></section>}
-      {!p.closed && !!routines.length && <section><h2>Habits and chores</h2><ul className="rows">{routines.map((r) => routineRow(r, false))}</ul></section>}
+      {!p.closed && !!habits.length && <section><h2>Habits</h2><ul className="rows">{habits.map((h) => habitRow(h, false))}</ul></section>}
       {!p.closed && !p.minimum && !!p.comingUp.length && <section><h2>Coming up</h2><ul className="rows">{p.comingUp.map((t) => <TaskRow key={t.id} task={t} today={today} />)}</ul></section>}
       {!!p.done && (
         <section>
           <h2>Done</h2>
           <ul className="rows">
             {p.doneTasks.map((t) => <TaskRow key={t.id} task={t} today={today} />)}
-            {p.doneRoutines.map((r) => routineRow(r, true))}
+            {p.doneHabits.map((h) => habitRow(h, true))}
           </ul>
         </section>
       )}
@@ -198,7 +198,7 @@ function tomorrowLine(d: DB, today: string) {
   const tomorrow = addDays(today, 1)
   const first = classesOn(d, tomorrow)[0]
   const name = first && d.courses.find((c) => c.id === first.courseId)?.name
-  const priority = live(d.tasks).filter((t) => t.star === tomorrow && !t.doneOn).sort(byUrgency(tomorrow))[0]
+  const priority = openTasks(d, today).filter((t) => t.star === tomorrow).sort(byUrgency(tomorrow))[0]
   if (first && priority) return `Tomorrow: ${name ?? 'class'} at ${first.start}, and ${priority.title} comes first.`
   if (first) return `Tomorrow starts with ${name ?? 'a class'} at ${first.start}.`
   if (priority) return `Tomorrow starts with ${priority.title}.`

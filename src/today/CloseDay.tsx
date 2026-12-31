@@ -1,7 +1,7 @@
-import { moveToTomorrow, removeWithUndo, toggleRoutine, toggleStar, toggleTask } from '../data/actions'
+import { moveToTomorrow, removeWithUndo, skip, toggleHabit, toggleStar, toggleTask } from '../data/actions'
 import { addDays } from '../data/dates'
-import { byUrgency, dayPlan, MAX_PRIORITIES, waitsWithExam } from '../data/plan'
-import { db, live, put } from '../data/store'
+import { byUrgency, dayPlan, MAX_PRIORITIES, openTasks, waitsWithExam } from '../data/plan'
+import { db, put } from '../data/store'
 import { LoadHint } from '../tasks/LoadHint'
 import { taskMeta } from '../tasks/TaskRow'
 import { Check, SheetFrame } from '../ui/parts'
@@ -17,7 +17,7 @@ export function CloseDay() {
   // A minimum day hides the rest, but closing still asks about it.
   const full = { ...d, days: d.days.filter((x) => x.id !== today) }
   const p = dayPlan(full, today, now)
-  const candidates = live(d.tasks).filter((t) => !t.doneOn && !p.tasks.includes(t) && !waitsWithExam(d, t, tomorrow)).sort(byUrgency(tomorrow)).slice(0, 12)
+  const candidates = openTasks(d, today).filter((t) => !p.tasks.some((x) => x.id === t.id) && !waitsWithExam(d, t, tomorrow)).sort(byUrgency(tomorrow)).slice(0, 12)
   const picked = candidates.filter((t) => t.star === tomorrow).length
 
   const finish = () => {
@@ -39,21 +39,23 @@ export function CloseDay() {
                 <div>
                   <button type="button" onClick={() => { tick(); toggleTask(t, today) }}>Done</button>
                   <button type="button" onClick={() => moveToTomorrow(t, today)}>Tomorrow</button>
-                  <button type="button" onClick={() => removeWithUndo('tasks', t.id, `"${t.title}"`)}>Delete</button>
+                  {t.repeat
+                    ? <button type="button" onClick={() => skip(t, today)}>Skip</button>
+                    : <button type="button" onClick={() => removeWithUndo('tasks', t.id, `"${t.title}"`)}>Delete</button>}
                 </div>
               </li>
             ))}
           </ul>
         </section>
       )}
-      {!!p.routines.length && (
+      {!!p.habits.length && (
         <section>
           <h3>Did you do these?</h3>
           <ul className="rows">
-            {p.routines.map((r) => (
-              <li key={r.id} className="row">
-                <Check done={false} label={r.title} onClick={() => toggleRoutine(r.id, today)} />
-                <span className="row-main"><span className="row-title">{r.title}</span></span>
+            {p.habits.map((h) => (
+              <li key={h.id} className="row">
+                <Check done={false} label={h.title} onClick={() => toggleHabit(h.id, today)} />
+                <span className="row-main"><span className="row-title">{h.title}</span></span>
               </li>
             ))}
           </ul>

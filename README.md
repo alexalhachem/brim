@@ -1,6 +1,6 @@
 # Brim
 
-Finish the day, then close it. A personal app for university, to-dos, habits, chores and focus.
+Finish the day, then close it. A personal app for university, tasks, habits and focus.
 
 See [PLAN.md](PLAN.md) for the idea, the rules, the design and what comes next.
 

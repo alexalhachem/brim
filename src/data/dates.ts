@@ -28,6 +28,23 @@ export const daysBetween = (from: string, to: string) =>
 /** 0 = Monday ... 6 = Sunday */
 export const weekday = (s: string) => (parseDate(s).getDay() + 6) % 7
 
+/** The first of these weekdays from `from` on, that day included. */
+export function firstOn(days: number[], from: string) {
+  for (let n = 0; n < 7; n++) if (days.includes(weekday(addDays(from, n)))) return addDays(from, n)
+  return from
+}
+
+/** "every day", "every weekday", "every Thursday", "every Mon, Wed and Fri" */
+export function daysLabel(days: number[]) {
+  const key = [...days].sort().join('')
+  if (key === '0123456') return 'every day'
+  if (key === '01234') return 'every weekday'
+  if (key === '56') return 'every weekend'
+  if (days.length === 1) return `every ${DAY_NAMES[days[0]]}`
+  const names = [...days].sort().map((i) => DAY_NAMES[i].slice(0, 3))
+  return `every ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
 export const longDate = (s: string) =>
   parseDate(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 

@@ -12,7 +12,7 @@ export function AreasForm() {
     setName('')
   }
   return (
-    <SheetFrame title="Areas" onSubmit={add}>
+    <SheetFrame title="Types" onSubmit={add}>
       <ul className="edit-list">
         {live(d.areas).map((a) => (
           <li key={a.id}>
@@ -24,11 +24,11 @@ export function AreasForm() {
           </li>
         ))}
         <li>
-          <input aria-label="New area" placeholder="New area" value={name} onChange={(e) => setName(e.target.value)} />
-          <button type="submit" className="icon-button" aria-label="Add area"><Plus size={22} /></button>
+          <input aria-label="New type" placeholder="New type" value={name} onChange={(e) => setName(e.target.value)} />
+          <button type="submit" className="icon-button" aria-label="Add type"><Plus size={22} /></button>
         </li>
       </ul>
-      <p className="hint">Uni can be renamed but not deleted, because courses and homework belong to it. Tasks in a deleted area stay under All.</p>
+      <p className="hint">Uni can be renamed but not deleted, because courses and homework belong to it. Tasks of a deleted type stay under All.</p>
     </SheetFrame>
   )
 }

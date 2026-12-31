@@ -1,15 +1,15 @@
 import { toast } from '../ui/ui'
 import { addDays, relativeDay } from './dates'
-import { LAST_SESSION, MAX_PRIORITIES, nextWeekly, routineDone, sessionsOf, spreadDays } from './plan'
+import { habitDone, LAST_SESSION, MAX_PRIORITIES, nextTime, sessionsOf, spreadDays } from './plan'
 import { db, live, put, remove, restore } from './store'
 import type { Table, Task } from './types'
 
 export function toggleTask(t: Task, today: string) {
   const finishing = !t.doneOn
-  put('tasks', { id: t.id, doneOn: finishing ? today : undefined })
-  if (t.weekly) {
-    // Its id depends on the date, so ticking twice never makes two copies.
-    const next = nextWeekly(t, finishing ? today : t.doneOn!)
+  put('tasks', { id: t.id, plan: t.plan, doneOn: finishing ? today : undefined })
+  // Its id depends on the date, so ticking twice never makes two copies.
+  const next = nextTime(t, finishing ? today : t.doneOn!)
+  if (next) {
     const old = db.get().tasks.find((x) => x.id === next.id)
     if (finishing && !old?.doneOn) put('tasks', next)
     else if (old && !old.doneOn) remove('tasks', next.id)
@@ -33,9 +33,19 @@ export function spreadAgain(exam: Task, today: string) {
   toast(`Next session ${relativeDay(dates[0], today)}`, { label: 'Undo', run: () => left.forEach((t) => put('tasks', { id: t.id, plan: t.plan, star: t.star })) })
 }
 
-export function toggleRoutine(routineId: string, date: string) {
-  const done = routineDone(db.get(), routineId, date)
-  put('logs', { id: `${routineId}:${date}`, routineId, date, deletedAt: done ? new Date().toISOString() : null })
+/** Leaves out one time of a repeating task and waits for the next, or ends it if there is none. */
+export function skip(t: Task, today: string) {
+  const next = nextTime(t, today)
+  if (next) put('tasks', { id: t.id, title: next.title, plan: next.plan, due: next.due, star: undefined })
+  else remove('tasks', t.id)
+  toast(next ? `Skipped. Next ${relativeDay((next.due ?? next.plan)!, today)}` : 'Skipped. That was the last one', {
+    label: 'Undo', run: () => put('tasks', { id: t.id, title: t.title, plan: t.plan, due: t.due, star: t.star, deletedAt: null }),
+  })
+}
+
+export function toggleHabit(habitId: string, date: string) {
+  const done = habitDone(db.get(), habitId, date)
+  put('logs', { id: `${habitId}:${date}`, habitId, date, deletedAt: done ? new Date().toISOString() : null })
 }
 
 /** Three priorities a day, no more. */

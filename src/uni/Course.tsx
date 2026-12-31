@@ -1,5 +1,5 @@
 import { DAY_NAMES, minuteOf, relativeDay } from '../data/dates'
-import { byUrgency, nextClass, waitsWithExam } from '../data/plan'
+import { byUrgency, nextClass, openTasks, waitsWithExam } from '../data/plan'
 import { db, live } from '../data/store'
 import { TaskRow } from '../tasks/TaskRow'
 import { SheetFrame } from '../ui/parts'
@@ -13,7 +13,7 @@ export function Course({ id }: { id: string }) {
   const course = d.courses.find((c) => c.id === id)
   if (!course) return null
   const classes = live(d.classes).filter((c) => c.courseId === id).sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
-  const work = live(d.tasks).filter((t) => t.courseId === id && !t.doneOn && !waitsWithExam(d, t, today)).sort(byUrgency(today))
+  const work = openTasks(d, today).filter((t) => t.courseId === id && !waitsWithExam(d, t, today)).sort(byUrgency(today))
   const next = nextClass(d, id, today, minuteOf(now))
 
   return (

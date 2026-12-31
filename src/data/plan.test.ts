@@ -1,23 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { nextPhase } from '../focus/timer'
-import { addDays, dayOf, dueLabel, weekday } from './dates'
-import { spreadAgain, toggleTask, removeWithUndo } from './actions'
-import { canWait, choreDueIn, currentCourse, dayLoad, dayPlan, flowOn, habitRun, LAST_SESSION, nextClass, nextWeekly, planRevision, sessionsOf, spreadDays, waitsWithExam } from './plan'
+import { addDays, dayOf, daysLabel, dueLabel, weekday } from './dates'
+import { putOff, removeWithUndo, skip, spreadAgain, toggleTask } from './actions'
+import { canWait, currentCourse, dayLoad, dayPlan, flowOn, habitRun, LAST_SESSION, nextClass, nextTime, openTasks, planRevision, repeatLabel, sessionsOf, spreadDays, waitsWithExam } from './plan'
 import { skyAt } from '../sky/sky'
 import { db, defaultSettings, emptyDB, live, readDB } from './store'
 import { toasts } from '../ui/ui'
-import type { DB, Routine, Task } from './types'
+import type { DB, Habit, Repeat, Task } from './types'
 
 const TODAY = '2026-12-28' // a Monday
 const at = (h: number, m = 0) => new Date(2026, 11, 28, h, m)
 const base = { updatedAt: '' }
 const task = (id: string, t: Partial<Task> = {}): Task => ({ ...base, id, title: id, areaId: 'uni', kind: 'task', ...t })
-const habit = (r: Partial<Routine> = {}): Routine => ({
-  ...base, id: 'h', title: 'h', type: 'habit', days: [0, 1, 2, 3, 4, 5, 6], every: 7, startedOn: '2026-01-01', ...r,
-})
+const habit = (h: Partial<Habit> = {}): Habit => ({ ...base, id: 'h', title: 'h', days: [0, 1, 2, 3, 4, 5, 6], startedOn: '2026-01-01', ...h })
 const make = (p: Partial<DB>): DB => ({ ...emptyDB(), ...p })
 const logs = (id: string, ...ago: number[]) =>
-  ago.map((n) => ({ ...base, id: `${id}:${n}`, routineId: id, date: addDays(TODAY, -n) }))
+  ago.map((n) => ({ ...base, id: `${id}:${n}`, habitId: id, date: addDays(TODAY, -n) }))
 
 describe('dates', () => {
   it('starts the week on Monday', () => expect(weekday(TODAY)).toBe(0))
@@ -54,11 +52,11 @@ describe('what is on today', () => {
     const d = make({
       days: [{ ...base, id: TODAY, minimum: true }],
       tasks: [task('a', { due: TODAY }), task('star', { star: TODAY })],
-      routines: [habit()],
+      habits: [habit()],
     })
     const p = dayPlan(d, TODAY, at(10))
     expect(p.tasks.map((t) => t.id)).toEqual(['star'])
-    expect(p.routines).toEqual([])
+    expect(p.habits).toEqual([])
   })
   it('ignores deleted records', () => expect(ids(make({ tasks: [task('x', { due: TODAY, deletedAt: 'x' })] }))).toEqual([]))
   it('warns when estimates do not fit around classes', () => {
@@ -118,7 +116,7 @@ describe('flow', () => {
     return make({
       ...more,
       tasks: [...days.flatMap((x, i) => Array.from({ length: x.tasks ?? 0 }, (_, k) => task(`${i}-${k}`, { doneOn: date(i) }))), ...(more.tasks ?? [])],
-      logs: days.flatMap((x, i) => Array.from({ length: x.habits ?? 0 }, (_, k) => ({ ...base, id: `${i}-${k}`, routineId: `${k}`, date: date(i) }))),
+      logs: days.flatMap((x, i) => Array.from({ length: x.habits ?? 0 }, (_, k) => ({ ...base, id: `${i}-${k}`, habitId: `${k}`, date: date(i) }))),
       days: days.map((x, i) => ({ ...base, id: date(i), closed: x.closed, minimum: x.minimum })),
     })
   }
@@ -191,15 +189,6 @@ describe('flow', () => {
   })
 })
 
-describe('chores', () => {
-  const chore = habit({ id: 'c', type: 'chore', every: 7 })
-  it('returns a set number of days after it was done', () => {
-    expect(choreDueIn(make({ logs: logs('c', 5) }), chore, TODAY)).toBe(2)
-    expect(choreDueIn(make({ logs: logs('c', 9) }), chore, TODAY)).toBe(-2)
-    expect(choreDueIn(make({}), chore, TODAY)).toBe(0)
-  })
-})
-
 describe('pomodoro', () => {
   it('gives the long break after the last round, then starts over', () => {
     expect(nextPhase({ phase: 'focus', round: 1 }, defaultSettings)).toMatchObject({ phase: 'short', minutes: 5 })
@@ -217,7 +206,7 @@ describe('sky', () => {
 describe('backups', () => {
   it('round-trips', () => expect(readDB(JSON.stringify(emptyDB()))?.areas).toHaveLength(4))
   it('refuses anything else', () => {
-    for (const bad of [null, '', 'nope', '{}', '{"version":1}', '{"version":1,"tasks":[null]}']) expect(readDB(bad)).toBeNull()
+    for (const bad of [null, '', 'nope', '{}', '{"version":1}', '{"version":2}', '{"version":1,"tasks":[null]}', '{"version":3}']) expect(readDB(bad)).toBeNull()
   })
 })
 
@@ -263,31 +252,127 @@ describe('planning revision', () => {
   })
 })
 
-describe('weekly tasks', () => {
-  it('comes back a week later with the next number', () => {
-    const next = nextWeekly(task('p', { title: 'Problem set 9', kind: 'homework', due: TODAY, star: TODAY, weekly: true }), TODAY)
-    expect(next).toMatchObject({ title: 'Problem set 10', due: addDays(TODAY, 7), star: undefined, doneOn: undefined })
-    expect(next.plan).toBeUndefined()
+describe('repeating tasks', () => {
+  const [MON, TUE, WED, THU, FRI, SAT] = [0, 1, 2, 3, 4, 5]
+  const on = (n: number) => addDays(TODAY, n)
+  const every = (repeat: Repeat, t: Partial<Task> = {}) => task('t', { areaId: 'home', plan: TODAY, repeat, ...t })
+  /** The days it shows up on Today over some days, ticked off on every day in `done`. */
+  const seen = (t: Task, days: number, done: (n: number) => boolean) => {
+    db.set(make({ tasks: [t] }))
+    return Array.from({ length: days }, (_, n) => n).filter((n) => {
+      const today = dayPlan(db.get(), on(n), at(10)).tasks
+      expect(today.length).toBeLessThanOrEqual(1)
+      if (today[0] && done(n)) toggleTask(today[0], on(n))
+      return today.length
+    })
+  }
+
+  it('washes the dishes on Monday, Wednesday and Friday, done or not', () => {
+    const dishes = every({ days: [MON, WED, FRI] })
+    expect(seen(dishes, 14, () => true)).toEqual([0, 2, 4, 7, 9, 11])
+    expect(seen(dishes, 14, () => false)).toEqual([0, 2, 4, 7, 9, 11])
+    expect(seen(dishes, 14, (n) => n !== 2 && n !== 4)).toEqual([0, 2, 4, 7, 9, 11])
   })
-  it('skips weeks that have already passed', () => {
-    expect(nextWeekly(task('p', { due: addDays(TODAY, -15) }), TODAY).due).toBe(addDays(TODAY, 6))
-    expect(nextWeekly(task('p', { plan: TODAY }), TODAY).plan).toBe(addDays(TODAY, 7))
-    expect(nextWeekly(task('p'), TODAY).plan).toBe(addDays(TODAY, 7))
+  it('studies for the internship on weekdays, and stops at the end', () => {
+    const study = every({ days: [MON, TUE, WED, THU, FRI], until: on(9) })
+    expect(seen(study, 20, () => true)).toEqual([0, 1, 2, 3, 4, 7, 8, 9])
+    expect(seen(study, 20, () => false)).toEqual([0, 1, 2, 3, 4, 7, 8, 9])
+    expect(openTasks(db.get(), on(10))).toEqual([])
   })
-  it('makes one copy when ticked, and takes it back when unticked', () => {
-    db.set(make({ tasks: [task('p', { due: TODAY, weekly: true })] }))
+  it('counts days from the last time it was done, and waits until it is', () => {
+    expect(seen(every({ every: 3 }), 10, () => true)).toEqual([0, 3, 6, 9])
+    expect(seen(every({ every: 3 }), 6, (n) => n === 1)).toEqual([0, 1, 4, 5])
+  })
+  it('goes back to its days after one time was put off, done early or skipped', () => {
+    const laundry = every({ days: [MON, THU] })
+    const next = () => openTasks(db.get(), TODAY)[0]?.plan
+    db.set(make({ tasks: [laundry] }))
+    putOff([laundry], TODAY)
+    expect(next()).toBe(on(1))
+    toggleTask(openTasks(db.get(), on(1))[0], on(1))
+    expect(next()).toBe(on(3))
+    toggleTask(openTasks(db.get(), on(2))[0], on(2))
+    expect(next()).toBe(on(7))
+    skip(openTasks(db.get(), on(3))[0], on(3))
+    expect(next()).toBe(on(10))
+    toasts.get()!.action!.run()
+    expect(next()).toBe(on(7))
+    db.set(make({ tasks: [every({ days: [MON], until: on(6) })] }))
+    skip(openTasks(db.get(), TODAY)[0], TODAY)
+    expect(next()).toBeUndefined()
+  })
+  it('takes its next copy back when unticked, also after a missed day', () => {
+    db.set(make({ tasks: [every({ days: [MON, WED, FRI] })] }))
+    // Missed on Monday and done early on Tuesday, for Wednesday.
+    toggleTask(openTasks(db.get(), on(1))[0], on(1))
+    expect(openTasks(db.get(), on(1)).map((t) => t.plan)).toEqual([on(4)])
+    toggleTask(live(db.get().tasks).find((t) => t.doneOn)!, on(1))
+    expect(openTasks(db.get(), on(1)).map((t) => t.plan)).toEqual([on(2)])
+  })
+  it('keeps a missed deadline, and counts homework up', () => {
+    const next = nextTime(task('p', { title: 'Problem set 9', kind: 'homework', due: TODAY, star: TODAY, repeat: { days: [MON] } }), TODAY)
+    expect(next).toMatchObject({ title: 'Problem set 10', due: on(7), star: undefined, doneOn: undefined })
+    expect(next!.plan).toBeUndefined()
+    const late = every({ days: [SAT] }, { due: on(-2), plan: undefined })
+    expect(dayPlan(make({ tasks: [late] }), TODAY, at(10)).tasks.map((t) => t.due)).toEqual([on(-2)])
+    expect(nextTime(late, TODAY)!.due).toBe(on(5))
+  })
+  it('makes one copy when ticked, and each copy makes the next', () => {
+    db.set(make({ tasks: [task('p', { due: TODAY, repeat: { days: [MON] } })] }))
     const p = () => db.get().tasks.find((t) => t.id === 'p')!
-    const count = () => live(db.get().tasks).length
-    toggleTask(p(), TODAY)
-    expect(count()).toBe(2)
-    toggleTask(p(), TODAY)
-    expect(count()).toBe(1)
-    toggleTask(p(), TODAY)
-    expect(count()).toBe(2)
-    // The copy makes its own copy, two weeks after the first.
-    toggleTask(live(db.get().tasks).find((t) => t.id !== 'p')!, addDays(TODAY, 7))
-    expect(live(db.get().tasks).map((t) => t.due)).toEqual([TODAY, addDays(TODAY, 7), addDays(TODAY, 14)])
+    for (const count of [2, 1, 2]) {
+      toggleTask(p(), TODAY)
+      expect(live(db.get().tasks)).toHaveLength(count)
+    }
+    toggleTask(live(db.get().tasks).find((t) => t.id !== 'p')!, on(7))
+    expect(live(db.get().tasks).map((t) => t.due)).toEqual([TODAY, on(7), on(14)])
   })
+  it('counts towards the days it will be on', () => {
+    const d = make({ tasks: [every({ days: [MON, WED], until: on(8) }, { minutes: 20 })] })
+    expect([0, 1, 2, 7, 9].map((n) => dayLoad(d, on(n)).planned)).toEqual([20, 0, 20, 20, 0])
+  })
+  it('says when it repeats', () => {
+    expect([[0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4], [5, 6], [3], [4, 0, 2], [1, 3]].map(daysLabel)).toEqual(['every day', 'every weekday', 'every weekend', 'every Thursday', 'every Mon, Wed and Fri', 'every Tue and Thu'])
+    expect(repeatLabel({ every: 10 }, TODAY)).toBe('every 10 days')
+    expect(repeatLabel({ days: [0, 1, 2, 3, 4], until: '2027-01-15' }, TODAY)).toBe('every weekday until 15 Jan')
+  })
+})
+
+describe('data from the first version', () => {
+  const today = dayOf(new Date())
+  const ago = (n: number) => addDays(today, -n)
+  const routine = (id: string, type: string, every: number, more = {}) => ({ ...base, id, title: id, type, every, days: [0, 2], startedOn: ago(30), ...more })
+  const log = (routineId: string, n: number, more = {}) => ({ ...base, id: `${routineId}:${n}`, routineId, date: ago(n), ...more })
+  const { habits, ...rest } = emptyDB()
+  const old = {
+    ...rest, version: 1,
+    areas: [{ ...base, id: 'uni', name: 'Uni' }, { ...base, id: 'home', name: 'Home' }, { ...base, id: 'work', name: 'Job' }],
+    tasks: [task('once', { due: today, minutes: 45 }), { ...task('weekly', { due: today }), weekly: true }, { ...task('plants', { title: 'Plants' }), weekly: true }],
+    routines: [routine('read', 'habit', 7), routine('dishes', 'chore', 7), routine('bath', 'chore', 10), routine('gone', 'chore', 5, { deletedAt: 'x' }), routine('daily', 'chore', 1)],
+    logs: [log('read', 1), log('dishes', 2), log('dishes', 9), log('bath', 4), log('bath', 14, { deletedAt: 'x' }), log('gone', 3)],
+  }
+  const d = readDB(JSON.stringify(old))!
+  const get = (id: string) => d.tasks.find((t) => t.id === id)!
+
+  it('keeps habits and what was done', () => {
+    expect(d.version).toBe(2)
+    expect(d.habits).toEqual([{ ...base, id: 'read', title: 'read', days: [0, 2], startedOn: ago(30) }])
+    expect(d.logs.map((l) => [l.habitId, l.date])).toEqual([['read', ago(1)]])
+    expect(d.tasks.filter((t) => t.doneOn).map((t) => [t.title, t.doneOn])).toEqual([['dishes', ago(2)], ['dishes', ago(9)], ['bath', ago(4)], ['gone', ago(3)]])
+  })
+  it('turns chores into tasks that repeat', () => {
+    expect(get('dishes')).toMatchObject({ areaId: 'home', plan: addDays(today, 5), repeat: { days: [weekday(ago(2))] } })
+    expect(get('bath')).toMatchObject({ plan: addDays(today, 6), repeat: { every: 10 } })
+    expect(get('daily')).toMatchObject({ plan: today, repeat: { days: [0, 1, 2, 3, 4, 5, 6] } })
+    expect(live(d.tasks).some((t) => t.id === 'gone')).toBe(false)
+  })
+  it('keeps every other task, and repeats the weekly ones on their weekday', () => {
+    expect(get('once')).toEqual(old.tasks[0])
+    expect(get('weekly')).toMatchObject({ due: today, repeat: { days: [weekday(today)] } })
+    expect(get('plants')).toMatchObject({ plan: today, repeat: { days: [weekday(today)] } })
+    expect(d.areas.map((a) => a.name)).toEqual(['Uni', 'Chores', 'Job'])
+  })
+  it('changes nothing the second time', () => expect(readDB(JSON.stringify(d))).toEqual(JSON.parse(JSON.stringify(d))))
 })
 
 describe('a day that is too full', () => {

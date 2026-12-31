@@ -1,5 +1,6 @@
 import { Minus, Plus, X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
+import { DAY_NAMES } from '../data/dates'
 import { tick } from './sound'
 import { close, toasts } from './ui'
 
@@ -55,15 +56,15 @@ export function DoneButton({ onDone }: { onDone: () => void }) {
 }
 
 /** A full-height sheet on the phone and a centred panel on a computer. Fields sit at the top, clear of the keyboard. */
-export function SheetFrame({ title, action, onSubmit, children, wide }: {
+export function SheetFrame({ title, action, onSubmit, children, still }: {
   title: string
   action?: string
   onSubmit?: () => void
   children: ReactNode
-  wide?: boolean
+  still?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     if (el && !el.open) el.showModal()
     document.documentElement.classList.add('locked')
@@ -96,7 +97,7 @@ export function SheetFrame({ title, action, onSubmit, children, wide }: {
   return (
     <dialog
       ref={ref}
-      className={wide ? 'sheet sheet-wide' : 'sheet'}
+      className={still ? 'sheet still' : 'sheet'}
       aria-label={title}
       onCancel={(e) => { e.preventDefault(); close() }}
       onClick={(e) => e.target === ref.current && close()}
@@ -121,6 +122,17 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
       {children}
       {hint && <span className="hint">{hint}</span>}
     </label>
+  )
+}
+
+export function DayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+  return (
+    <div className="days">
+      {DAY_NAMES.map((name, i) => (
+        <button type="button" key={name} aria-label={name} aria-pressed={value.includes(i)}
+          onClick={() => onChange(value.includes(i) ? value.filter((x) => x !== i) : [...value, i].sort())}>{name.slice(0, 3)}</button>
+      ))}
+    </div>
   )
 }
 

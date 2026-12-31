@@ -8,7 +8,11 @@ export type Course = Rec & { name: string }
 /** A weekly class. day: 0 = Monday ... 6 = Sunday. Times are "HH:MM". */
 export type ClassSlot = Rec & { courseId: string; day: number; start: string; end: string; room?: string }
 
+/** What kind of thing a task is: Uni, Personal, Chores, Work. The app calls these types. */
 export type Area = Rec & { name: string }
+
+/** On set weekdays, or a number of days after it was last done. The last day it can fall on is `until`. */
+export type Repeat = { days?: number[]; every?: number; until?: string }
 
 export type TaskKind = 'task' | 'homework' | 'exam' | 'revision'
 
@@ -26,17 +30,18 @@ export type Task = Rec & {
   star?: string
   minutes?: number
   firstStep?: string
-  /** Finishing it adds the same task a week later. */
-  weekly?: boolean
+  /** Finishing it adds the next one. There is only ever one open copy. */
+  repeat?: Repeat
   /** The exam a revision session belongs to. */
   examId?: string
   doneOn?: string
 }
 
-/** Habits run on chosen weekdays. Chores come back a number of days after they were last done. */
-export type Routine = Rec & { title: string; type: 'habit' | 'chore'; days: number[]; every: number; startedOn: string }
+/** Runs on chosen weekdays, without an end. */
+export type Habit = Rec & { title: string; days: number[]; startedOn: string }
 
-export type Log = Rec & { routineId: string; date: string }
+/** A habit done on a day. */
+export type Log = Rec & { habitId: string; date: string }
 
 /** id is the date. */
 export type Day = Rec & { closed?: boolean; minimum?: boolean }
@@ -46,12 +51,12 @@ export type Session = Rec & { taskId?: string; date: string; minutes: number }
 export type Settings = { focus: number; short: number; long: number; rounds: number; sound: boolean; sky: 'auto' | Sky }
 
 export type DB = {
-  version: 1
+  version: 2
   courses: Course[]
   classes: ClassSlot[]
   areas: Area[]
   tasks: Task[]
-  routines: Routine[]
+  habits: Habit[]
   logs: Log[]
   days: Day[]
   sessions: Session[]

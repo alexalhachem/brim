@@ -1,7 +1,7 @@
 /** The rules that decide what belongs to a day. No UI in here, so all of it can be tested. */
-import { addDays, DAY_ENDS_AT, dayOf, daysBetween, toMinutes, weekday } from './dates'
+import { addDays, DAY_ENDS_AT, dayOf, daysBetween, daysLabel, firstOn, relativeDay, toMinutes, weekday } from './dates'
 import { live } from './store'
-import type { ClassSlot, DB, Rec, Routine, Task } from './types'
+import type { ClassSlot, DB, Habit, Rec, Repeat, Task } from './types'
 
 export const MAX_PRIORITIES = 3
 const COMING_UP_DAYS = 3
@@ -9,32 +9,53 @@ const COMING_UP_DAYS = 3
 const UNPLANNED_EXAM_DAYS = 14
 const EVENING = 22 * 60
 
-const isDone = (d: DB, routineId: string, date: string) =>
-  d.logs.some((l) => l.routineId === routineId && l.date === date && !l.deletedAt)
+/** "every Mon, Wed and Fri until 15 Jan" */
+export const repeatLabel = (r: Repeat, today: string) =>
+  `${r.every ? `every ${r.every} days` : daysLabel(r.days ?? [])}${r.until ? ` until ${relativeDay(r.until, today)}` : ''}`
 
-export const routineDone = isDone
-
-export function lastDone(d: DB, routineId: string) {
-  return live(d.logs)
-    .filter((l) => l.routineId === routineId)
-    .reduce<string | undefined>((max, l) => (!max || l.date > max ? l.date : max), undefined)
+/**
+ * Everything still to do, each with the day it is on.
+ * A task on set days shows up on those days only: a missed one waits for its next day instead of piling up.
+ * One that has reached its end drops out. A deadline always stays, however late.
+ */
+export function openTasks(d: DB, today: string): Task[] {
+  return live(d.tasks).flatMap((t) => {
+    if (t.doneOn) return []
+    if (t.due || !t.repeat || !t.plan || t.plan >= today) return [t]
+    const plan = t.repeat.days ? firstOn(t.repeat.days, today) : t.plan
+    return t.repeat.until && (t.repeat.days ? plan : today) > t.repeat.until ? [] : [{ ...t, plan }]
+  })
 }
 
-/** Days until a chore is due. Zero or less means now. */
-export function choreDueIn(d: DB, r: Routine, today: string) {
-  const last = lastDone(d, r.id)
-  return last ? r.every - daysBetween(last, today) : 0
+/** Copies of a repeating task share the part before the "~". */
+export const seriesOf = (t: Task) => t.id.split('~')[0]
+
+/** The next copy of a repeating task, or nothing after its end. "Problem set 4" becomes "Problem set 5". */
+export function nextTime(t: Task, today: string): Task | undefined {
+  if (!t.repeat) return
+  const { days, every, until } = t.repeat
+  const on = t.due ?? t.plan ?? today
+  const next = every ? addDays(today, every) : firstOn(days ?? [], addDays(on > today ? on : today, 1))
+  if (until && next > until) return
+  return {
+    ...t,
+    id: `${seriesOf(t)}~${next}`,
+    title: t.kind === 'homework' ? t.title.replace(/\d+$/, (n) => String(Number(n) + 1)) : t.title,
+    due: t.due && next,
+    plan: t.due ? t.plan && addDays(t.plan, daysBetween(on, next)) : next,
+    star: undefined, doneOn: undefined, deletedAt: null,
+  }
 }
 
-function routineIsOn(d: DB, r: Routine, date: string) {
-  if (r.startedOn > date) return false
-  if (isDone(d, r.id, date)) return true
-  return r.type === 'habit' ? r.days.includes(weekday(date)) : choreDueIn(d, r, date) <= 0
-}
+export const habitDone = (d: DB, habitId: string, date: string) =>
+  d.logs.some((l) => l.habitId === habitId && l.date === date && !l.deletedAt)
+
+const habitIsOn = (d: DB, h: Habit, date: string) =>
+  habitDone(d, h.id, date) || (h.startedOn <= date && h.days.includes(weekday(date)))
 
 /** One missed day is forgiven. Two scheduled days missed in a row end the run. */
-export function habitRun(d: DB, r: Routine, today: string) {
-  const done = new Set(live(d.logs).filter((l) => l.routineId === r.id).map((l) => l.date))
+export function habitRun(d: DB, h: Habit, today: string) {
+  const done = new Set(live(d.logs).filter((l) => l.habitId === h.id).map((l) => l.date))
   if (!done.size) return 0
   const first = [...done].sort()[0]
   let run = done.has(today) ? 1 : 0
@@ -43,7 +64,7 @@ export function habitRun(d: DB, r: Routine, today: string) {
     if (done.has(day)) {
       run++
       misses = 0
-    } else if (r.days.includes(weekday(day)) && ++misses === 2) break
+    } else if (h.days.includes(weekday(day)) && ++misses === 2) break
   }
   return run
 }
@@ -54,7 +75,7 @@ export function habitRun(d: DB, r: Routine, today: string) {
  * one missed day did not matter, and many missed days did, even when spread out.
  * PLAN.md names the studies.
  */
-/** Four finished things make a full day. Habits and chores fill at most half of it, so it always takes some real work. */
+/** Four finished things make a full day. Habits fill at most half of it, so it always takes some real work. */
 const FULL_DAY = 4
 /** Minutes that count as one thing, focused or estimated. */
 const BLOCK = 25
@@ -76,7 +97,7 @@ const stoodOn = (r: Rec, date: string) => !r.deletedAt || dayOf(new Date(r.delet
 /** Today can only add to flow, because it is not over yet. */
 export function flowOn(d: DB, today: string) {
   const work = new Map<string, number>()
-  const routines = new Map<string, number>()
+  const habits = new Map<string, number>()
   const focused = new Map<string, number>()
   const add = (map: Map<string, number>, key: string, n: number) => map.set(key, (map.get(key) ?? 0) + n)
   for (const s of live(d.sessions)) {
@@ -85,17 +106,17 @@ export function flowOn(d: DB, today: string) {
   }
   // A long task counts for its estimate, minus the focus time that was already counted.
   for (const t of d.tasks) if (t.doneOn && stoodOn(t, t.doneOn)) add(work, t.doneOn, Math.max(1, ((t.minutes ?? 0) - (focused.get(t.id) ?? 0)) / BLOCK))
-  for (const l of live(d.logs)) add(routines, l.date, 1)
+  for (const l of live(d.logs)) add(habits, l.date, 1)
   const days = new Map(live(d.days).map((x) => [x.id, x]))
 
   let level = 0
   let settled = 0
   const shares: number[] = []
-  const first = [...work.keys(), ...routines.keys()].sort()[0] ?? today
+  const first = [...work.keys(), ...habits.keys()].sort()[0] ?? today
   for (let n = Math.min(FLOW_DAYS, Math.max(0, daysBetween(first, today))); n >= 0; n--) {
     const date = addDays(today, -n)
     const inClass = d.classes.reduce((sum, c) => sum + (c.day === weekday(date) && stoodOn(c, date) ? toMinutes(c.end) - toMinutes(c.start) : 0), 0)
-    const things = (work.get(date) ?? 0) + Math.min(FULL_DAY / 2, routines.get(date) ?? 0)
+    const things = (work.get(date) ?? 0) + Math.min(FULL_DAY / 2, habits.get(date) ?? 0)
     const share = Math.min(1, things / Math.max(FULL_DAY / 2, FULL_DAY - inClass / CLASS_BLOCK))
     const day = days.get(date)
     // On a rough day, anything at all is enough to hold on to what is there.
@@ -109,12 +130,12 @@ export function flowOn(d: DB, today: string) {
   return {
     level,
     full: shares.slice(-14).filter((x) => x === 1).length,
-    finishedToday: (work.get(today) ?? 0) + (routines.get(today) ?? 0),
+    finishedToday: (work.get(today) ?? 0) + (habits.get(today) ?? 0),
   }
 }
 
 const taskIsOn = (t: Task, today: string) =>
-  !t.doneOn && (t.star === today || (t.plan ? t.plan <= today : !!t.due && t.due <= today))
+  (t.star === today || (t.plan ? t.plan <= today : !!t.due && t.due <= today))
 
 export function byUrgency(today: string) {
   const key = (t: Task) => `${t.star === today ? 0 : 1}${t.due ?? t.plan ?? '9999'}`
@@ -129,28 +150,29 @@ export const classesOn = (d: DB, date: string) =>
 export type Next =
   | { type: 'class'; slot: ClassSlot; running: boolean; minutes: number }
   | { type: 'task'; task: Task }
-  | { type: 'routine'; routine: Routine }
+  | { type: 'habit'; habit: Habit }
 
 export function dayPlan(d: DB, today: string, now: Date) {
   const day = d.days.find((x) => x.id === today && !x.deletedAt)
-  const all = live(d.tasks).filter((t) => taskIsOn(t, today)).sort(byUrgency(today))
+  const open = openTasks(d, today)
+  const all = open.filter((t) => taskIsOn(t, today)).sort(byUrgency(today))
   const starred = all.filter((t) => t.star === today)
   const minimum = !!day?.minimum
   // A minimum day keeps only the priorities, or the three most urgent tasks if none were picked.
   const tasks = minimum ? (starred.length ? starred : all.slice(0, MAX_PRIORITIES)) : all
   const doneTasks = live(d.tasks).filter((t) => t.doneOn === today)
 
-  const routinesOn = live(d.routines).filter((r) => routineIsOn(d, r, today))
-  const doneRoutines = routinesOn.filter((r) => isDone(d, r.id, today))
-  const routines = minimum ? [] : routinesOn.filter((r) => !isDone(d, r.id, today))
+  const habitsOn = live(d.habits).filter((h) => habitIsOn(d, h, today))
+  const doneHabits = habitsOn.filter((h) => habitDone(d, h.id, today))
+  const habits = minimum ? [] : habitsOn.filter((h) => !habitDone(d, h.id, today))
 
   const classes = classesOn(d, today)
   const clock = now.getHours() * 60 + now.getMinutes()
   // After midnight the day is still "yesterday", and its classes are over.
   const minute = now.getHours() < DAY_ENDS_AT ? 24 * 60 + clock : clock
 
-  const done = doneTasks.length + doneRoutines.length
-  const left = tasks.length + routines.length
+  const done = doneTasks.length + doneHabits.length
+  const left = tasks.length + habits.length
   const level = done + left ? done / (done + left) : 0
 
   const planned = tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0)
@@ -160,8 +182,8 @@ export function dayPlan(d: DB, today: string, now: Date) {
   }, 0)
   const free = Math.max(0, EVENING - minute - inClass)
 
-  const comingUp = live(d.tasks)
-    .filter((t) => !t.doneOn && !all.includes(t) && t.due && daysBetween(today, t.due) <= (t.kind === 'exam' && !sessionsOf(d, t.id).length ? UNPLANNED_EXAM_DAYS : COMING_UP_DAYS))
+  const comingUp = open
+    .filter((t) => !all.includes(t) && t.due && daysBetween(today, t.due) <= (t.kind === 'exam' && !sessionsOf(d, t.id).length ? UNPLANNED_EXAM_DAYS : COMING_UP_DAYS))
     .sort(byUrgency(today))
 
   const slot = classes.find((c) => toMinutes(c.end) > minute && toMinutes(c.start) - minute <= 20)
@@ -170,10 +192,10 @@ export function dayPlan(d: DB, today: string, now: Date) {
     const running = toMinutes(slot.start) <= minute
     next = { type: 'class', slot, running, minutes: (running ? toMinutes(slot.end) : toMinutes(slot.start)) - minute }
   } else if (tasks[0]) next = { type: 'task', task: tasks[0] }
-  else if (routines[0]) next = { type: 'routine', routine: routines[0] }
+  else if (habits[0]) next = { type: 'habit', habit: habits[0] }
 
   return {
-    tasks, routines, doneTasks, doneRoutines, classes, comingUp, next, done, left, level, minute, minimum,
+    tasks, habits, doneTasks, doneHabits, classes, comingUp, next, done, left, level, minute, minimum,
     closed: !!day?.closed,
     planned, free, overloaded: planned > free,
     priorities: starred.length + doneTasks.filter((t) => t.star === today).length,
@@ -215,27 +237,12 @@ export function currentCourse(d: DB, today: string, minute: number) {
 
 /** What a day already holds. `from` skips classes that are over, `except` leaves out the task being edited. */
 export function dayLoad(d: DB, date: string, from = 0, except?: string) {
-  const tasks = live(d.tasks).filter((t) => !t.doneOn && t.id !== except && (t.star ?? t.plan ?? t.due) === date)
+  const comesBack = (t: Task) => !t.due && !!t.plan && t.plan < date && !!t.repeat?.days?.includes(weekday(date)) && !(t.repeat.until && t.repeat.until < date)
+  const tasks = live(d.tasks).filter((t) => !t.doneOn && t.id !== except && ((t.star ?? t.plan ?? t.due) === date || comesBack(t)))
   return {
     tasks: tasks.length,
     planned: tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0),
     inClass: classesOn(d, date).reduce((sum, c) => sum + Math.max(0, toMinutes(c.end) - Math.max(from, toMinutes(c.start))), 0),
-  }
-}
-
-/** The copy a weekly task leaves behind: a week later, and "Problem set 4" becomes "Problem set 5". */
-export function nextWeekly(t: Task, today: string): Task {
-  const anchor = t.due ?? t.plan ?? today
-  const weeks = Math.max(1, Math.floor(daysBetween(anchor, today) / 7) + 1)
-  const later = (date?: string) => date && addDays(date, weeks * 7)
-  const next = later(anchor)!
-  return {
-    ...t,
-    id: `${t.id.split('~')[0]}~${next}`,
-    title: t.kind === 'homework' ? t.title.replace(/\d+$/, (n) => String(Number(n) + 1)) : t.title,
-    due: later(t.due),
-    plan: t.due && !t.plan ? undefined : next === later(t.due) ? later(t.plan) : next,
-    star: undefined, doneOn: undefined, deletedAt: null,
   }
 }
 

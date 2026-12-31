@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { dayOf } from '../data/dates'
 import { createStore } from '../data/store'
-import type { Routine, Task } from '../data/types'
+import type { Habit, Task } from '../data/types'
 
-export type Tab = 'today' | 'uni' | 'tasks' | 'habits'
+export type Tab = 'today' | 'tasks' | 'habits' | 'uni'
 
 export type Sheet =
-  | { type: 'task'; id?: string; preset?: Partial<Task> }
-  | { type: 'routine'; id?: string; preset?: Partial<Routine> }
+  /** `still` swaps the open sheet without sliding in a new one. */
+  | { type: 'task'; id?: string; preset?: Partial<Task>; still?: boolean }
+  | { type: 'habit'; id?: string; preset?: Partial<Habit>; still?: boolean }
   | { type: 'class'; id?: string; day?: number; courseId?: string }
   | { type: 'course'; id: string }
   | { type: 'course-form'; id?: string }
@@ -18,7 +19,7 @@ export type Sheet =
   | { type: 'flow' }
   | { type: 'close-day' }
 
-const tabs: Tab[] = ['today', 'uni', 'tasks', 'habits']
+const tabs: Tab[] = ['today', 'tasks', 'habits', 'uni']
 const fromHash = (): Tab => tabs.find((t) => `#${t}` === location.hash) ?? 'today'
 
 export const tab = createStore<Tab>(typeof location === 'undefined' ? 'today' : fromHash())
